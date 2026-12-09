@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jabbieebrima600-ai.github.io/scholar-jabbi-dbms/sitemap.xml
