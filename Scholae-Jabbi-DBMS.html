@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scholar Jabbi Database Management System</title>
+<meta name="description" content="Free access to top-cited open-access research papers for every study program at ITS, UNAIR, UI and UGM.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm university library, practical
+   IDEA: a library card catalogue: drawers (universities), guide cards (faculties), cards (papers)
+   PICTURE: the live result list itself, with a catalogue drawer beside it
+   COLOUR and TYPE: white, ink, ultramarine accent; Spectral titles, Inter text
+   LAYOUT: top bar with views, catalogue sidebar left, results right; stacks under 860px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--panel:light-dark(#f4f5f8,#151726);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6070,#a3a6b8);--line:light-dark(#dfe1e8,#2a2d42);--acc:light-dark(#1d2bd8,#8c95ff);--accbg:light-dark(#eceefe,#1c2050);--good:light-dark(#11714a,#6fd6a6);--warn:light-dark(#9a4b00,#ffb86b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+a{color:var(--acc)}button,input,select,textarea{font:inherit;color:inherit}
+button,.btn{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--ink)}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.muted{color:var(--mute)}.small{font-size:13px}.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:1px solid var(--line);padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.brand h1{font-size:clamp(22px,3vw,30px)}.brand p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+nav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:15px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
+nav a[aria-current=page]{background:var(--accbg);color:var(--acc)}
+.note{margin:12px max(4vw,16px) 0;padding:10px 14px;border-radius:8px;background:var(--accbg);font-size:14px}
+</style>
+<header class="top">
+  <div class="brand"><h1>Scholar Jabbi Database Management System</h1><p>Free open-access articles from ScienceDirect, Springer Nature, Web of Science, PubMed, IEEE Xplore, Taylor &amp; Francis Online and Scopus, organised by the programs of 110 leading universities in 11 countries</p></div>
+  <nav>
+    <a href="#browse" data-v="browse">Browse programs</a>
+    <a href="#search" data-v="search">Search everything</a>
+    <a href="#library" data-v="library">My library <span id="libCount" class="small"></span></a>
+    <a href="#catalog" data-v="catalog">Catalog manager</a>
+    <a href="#settings" data-v="settings">Settings</a>
+  </nav>
+</header>
+<p class="note hide" id="keyNote">Add your free OpenAlex API key in <a href="#settings">Settings</a>. Without a key the index only answers a small number of searches per day.</p>
+<div class="dbstrip" id="dbs" role="toolbar" aria-label="Database"></div>
+<p class="dbnote" id="dbNote"></p>
+
+<style>
+.wrap{padding:18px max(4vw,16px) 48px;max-width:1400px;margin:0 auto}
+.browse{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:start}
+.side{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:10px}
+.dbstrip{display:flex;flex-wrap:wrap;gap:6px;margin:14px max(4vw,16px) 0;align-items:center}
+.dbstrip .lab{font-size:13px;color:var(--mute);margin-right:4px}
+.dbstrip button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.dbnote{margin:6px max(4vw,16px) 0;font-size:13px;color:var(--mute)}
+.tree{overflow:auto;flex:1;padding-right:4px}
+.tree details{border-top:1px solid var(--line);padding:6px 0}
+.tree summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 2px;list-style-position:outside}
+.tree button{display:flex;width:100%;justify-content:space-between;border:0;background:none;min-height:36px;padding:6px 8px;text-align:left;font-weight:400;border-radius:6px}
+.tree button:hover{background:var(--bg)}
+.tree button[aria-current=true]{background:var(--accbg);color:var(--acc);font-weight:600}
+.lvl{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 4px;flex:none;margin-left:6px;align-self:center}
+@media(max-width:860px){.browse{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:50vh}}
+</style>
+<main class="wrap">
+<section id="v-browse" class="view">
+  <div class="browse">
+    <aside class="side" aria-label="Program catalogue">
+      <label>Country<select id="ctySel"></select></label>
+      <label>University (QS 2027 order)<select id="uniSel"></select></label>
+      <input id="progFilter" placeholder="Find a program, e.g. accounting" aria-label="Find a program">
+      <div class="tree" id="tree"></div>
+    </aside>
+    <div id="browseMain"></div>
+  </div>
+</section>
+
+<style>
+.head{display:grid;gap:6px;margin-bottom:14px}
+.head .crumb{font-size:13px;color:var(--mute)}
+.head h2{font-size:clamp(28px,3.6vw,42px)}
+.count{font-size:15px}.count b{font-size:22px;font-family:Spectral,serif;color:var(--acc)}
+.bar{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;align-items:end;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:16px}
+.bar .chk{grid-column:span 2;align-self:center}.bar .chk span{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}.bar .chk input{width:20px;min-height:20px;height:20px}
+.bar .q{grid-column:span 2}.bar .yr{display:flex;gap:4px}.bar .yr input{padding:8px 6px}
+@media(max-width:560px){.bar{grid-template-columns:repeat(2,minmax(0,1fr))}.bar .q{grid-column:1/-1}}
+.paper{padding:16px 0;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.paper h3{font-size:19px;font-weight:600}.paper h3 a{color:var(--ink);text-decoration:none}.paper h3 a:hover{color:var(--acc);text-decoration:underline}
+.paper .meta{font-size:14px;color:var(--mute);margin:0}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.bdg{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.bdg.t{border-color:var(--acc);color:var(--acc)}.bdg.oa{color:var(--good);border-color:var(--good)}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts .btn,.acts button{min-height:36px;padding:6px 10px;font-size:13px}
+.pager{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:16px}
+.msg{padding:24px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--mute)}
+.msg.err{color:var(--warn);border-color:var(--warn)}
+.skel{height:86px;border-radius:8px;background:linear-gradient(90deg,var(--panel),var(--line),var(--panel));background-size:200% 100%;animation:sh 1.2s infinite;margin:12px 0}
+@keyframes sh{to{background-position:-200% 0}}
+</style>
+<section id="v-search" class="view hide"><div id="searchMain"></div></section>
+
+<style>
+.cols{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-direction:column;gap:4px}
+.chips button{justify-content:space-between;width:100%}
+.chips button[aria-pressed=true]{background:var(--accbg);color:var(--acc);border-color:var(--acc)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.libitem{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
+.libitem .row{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:8px}
+@media(max-width:600px){.libitem .row{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="v-library" class="view hide">
+  <div class="head"><h2>My library</h2><p class="muted" style="margin:0">Papers you saved, sorted into reading lists. Everything stays in this browser, so export a backup now and then.</p></div>
+  <div class="cols">
+    <div>
+      <div class="chips" id="colls"></div>
+      <div style="display:flex;gap:6px;margin-top:10px"><input id="newColl" placeholder="New list name" aria-label="New list name"><button id="addColl">Add</button></div>
+    </div>
+    <div>
+      <input id="libFilter" placeholder="Filter saved papers by title, author, note or tag" aria-label="Filter saved papers">
+      <div class="tools">
+        <button data-exp="csv">Export CSV</button><button data-exp="bib">Export BibTeX</button><button data-exp="ris">Export RIS</button><button data-exp="json">Backup (JSON)</button>
+        <label class="btn" style="display:inline-flex">Restore backup<input type="file" id="libImport" accept=".json,application/json" class="hide"></label>
+      </div>
+      <div id="libList"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font-family:Spectral,serif;font-size:28px;color:var(--acc);font-variant-numeric:tabular-nums}
+.meter{height:8px;background:var(--panel);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--acc)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<section id="v-catalog" class="view hide">
+  <div class="head"><h2>Catalog manager</h2><p class="muted" style="margin:0">Every program and the search profile that decides which papers it shows. Edit a profile to sharpen results, add new programs, or export the catalog to share with other librarians.</p></div>
+  <h3 style="font-size:22px;margin-top:18px">Coverage</h3>
+  <p class="muted small" style="margin:4px 0">Counts the tier-1 open-access articles available to each subject with your default settings and the selected database. One quick request per distinct subject.</p>
+  <div class="tools"><button class="pri" id="runCov">Count papers for every program</button><span id="covStatus" class="muted small" style="align-self:center"></span></div>
+  <div class="kpis" id="covKpis"></div>
+  <h3 style="font-size:22px;margin-top:18px">Programs</h3>
+  <div class="tools">
+    <select id="catUni" aria-label="University" style="width:auto"></select>
+    <input id="catFilter" placeholder="Filter programs" aria-label="Filter programs" style="width:auto;flex:1">
+    <button id="catAdd" class="pri">Add program</button>
+    <button id="catExport">Export catalog</button>
+    <label class="btn" style="display:inline-flex">Import catalog<input type="file" id="catImport" accept=".json,application/json" class="hide"></label>
+    <button id="catReset">Restore default catalog</button>
+  </div>
+  <div class="scroll"><table class="stack" id="catTable"><thead><tr><th>University</th><th>Faculty</th><th>Program</th><th>Level</th><th>Subject fields</th><th>Search profile</th><th class="n">Papers</th><th></th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="v-settings" class="view hide">
+  <div class="head"><h2>Settings</h2><p class="muted" style="margin:0">Saved in this browser only.</p></div>
+  <form id="setForm" style="display:grid;gap:14px;max-width:760px">
+    <div class="grid2">
+      <label>OpenAlex API key (free)<input id="sKey" type="password" autocomplete="off" placeholder="Paste your key"></label>
+      <label>Contact email (optional)<input id="sEmail" type="email" placeholder="name@university.ac.id"></label>
+    </div>
+    <p class="small muted" style="margin:0">Get a key in about 30 seconds: create a free account at <a href="https://openalex.org" target="_blank" rel="noopener">openalex.org</a>, then copy it from <a href="https://openalex.org/settings/api" target="_blank" rel="noopener">openalex.org/settings/api</a>. A free key allows about $1 of searches a day, which is several thousand result pages.</p>
+    <div class="grid2">
+      <label>Default quality tier<select id="sTier"></select></label>
+      <label>Results per page<select id="sPer"><option>10</option><option>25</option><option>50</option><option>100</option></select></label>
+      <label>Published from<input id="sFrom" type="number" min="1900" max="2100"></label>
+      <label>Published to<input id="sTo" type="number" min="1900" max="2100"></label>
+      <label>Language<select id="sLang"><option value="">Any language</option><option value="en">English</option><option value="id">Indonesian</option></select></label>
+      <label>Document types<select id="sTypes"><option value="article|review">Articles and reviews</option><option value="article">Articles only</option><option value="review">Reviews only</option><option value="">All types</option></select></label>
+    </div>
+    <div class="tools"><button class="pri" type="submit">Save settings</button><button type="button" id="testConn">Test connection</button><span id="setStatus" class="small muted" style="align-self:center"></span></div>
+  </form>
+  <h3 style="font-size:22px;margin-top:28px">What "tier-1" means here</h3>
+  <p style="max-width:70ch">Every paper shown is open access, so the full text is free to read. On top of that you choose a quality bar. <b>Top 10% cited</b> (the default) keeps papers whose citations put them in the top tenth of their field and publication year, normalised by OpenAlex. <b>Top 1% cited</b> is stricter still. <b>DOAJ journals</b> keeps papers from journals vetted by the Directory of Open Access Journals, whatever their citations. Data comes from OpenAlex, an open index of more than 250 million scholarly works.</p>
+</section>
+</main>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:0;width:min(760px,94vw);max-height:88vh}
+dialog::backdrop{background:rgba(10,12,30,.55)}
+.dlg{padding:20px;display:grid;gap:12px;overflow:auto;max-height:88vh}
+.dlg h3{font-size:22px}
+.dlg pre{white-space:pre-wrap;background:var(--panel);padding:10px;border-radius:8px;font-size:13px;margin:0}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:9;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- search profiles: [OpenAlex field ids, keyword query] ---------- */
+const P={
+physics:["31","physics OR \"condensed matter\" OR optics OR \"quantum\""],
+math:["26","mathematics OR \"differential equations\" OR \"graph theory\" OR algebra"],
+stat:["26,18","statistics OR \"statistical model\" OR \"regression analysis\" OR bayesian"],
+chem:["16","chemistry OR synthesis OR catalysis OR spectroscopy"],
+bio:["11,13","biology OR ecology OR genetics OR biodiversity"],
+actuarial:["20,26","actuarial OR insurance OR \"mortality model\" OR \"risk theory\""],
+mecheng:["22","\"mechanical engineering\" OR \"heat transfer\" OR \"fluid dynamics\" OR tribology"],
+chemeng:["15","\"chemical engineering\" OR \"process engineering\" OR reactor OR \"separation process\""],
+engphys:["31,22","\"engineering physics\" OR instrumentation OR sensors OR acoustics"],
+indeng:["22,18","\"industrial engineering\" OR \"operations research\" OR \"supply chain\" OR \"production planning\""],
+materials:["25","\"materials science\" OR metallurgy OR alloys OR composites"],
+food:["11","\"food science\" OR \"food technology\" OR \"food processing\" OR \"food safety\""],
+procsafe:["22,15","\"process safety\" OR \"risk assessment\" OR \"hazard analysis\" OR HAZOP"],
+civil:["22","\"civil engineering\" OR \"structural engineering\" OR concrete OR geotechnical"],
+arch:["22,33","architecture OR \"building design\" OR \"built environment\""],
+enveng:["23","\"environmental engineering\" OR wastewater OR \"air pollution\" OR \"solid waste\""],
+planning:["33","\"urban planning\" OR \"regional planning\" OR \"land use\" OR \"spatial planning\""],
+geomatics:["19,22","geodesy OR GNSS OR \"remote sensing\" OR photogrammetry"],
+geophys:["19","geophysics OR seismic OR \"gravity anomaly\" OR magnetotelluric"],
+naval:["22","\"ship design\" OR \"naval architecture\" OR hydrodynamics OR \"ship resistance\""],
+marineeng:["22,21","\"marine engineering\" OR \"ship propulsion\" OR \"marine diesel\" OR \"ship emissions\""],
+ocean:["22,19","\"ocean engineering\" OR offshore OR \"wave energy\" OR \"coastal engineering\""],
+seatrans:["22,33","\"maritime transport\" OR shipping OR \"port logistics\" OR \"port performance\""],
+ee:["22","\"electrical engineering\" OR \"power system\" OR \"power electronics\" OR \"smart grid\""],
+biomed:["22,27","\"biomedical engineering\" OR \"medical device\" OR biosignal OR \"medical imaging\""],
+compeng:["17,22","\"computer engineering\" OR \"embedded system\" OR \"internet of things\" OR FPGA"],
+informatics:["17","\"software engineering\" OR algorithm OR \"machine learning\" OR \"computer science\""],
+infosys:["17,14","\"information systems\" OR \"enterprise system\" OR \"e-government\" OR \"technology adoption\""],
+it:["17","\"information technology\" OR \"cloud computing\" OR cybersecurity OR \"computer network\""],
+ai:["17","\"artificial intelligence\" OR \"deep learning\" OR \"machine learning\" OR \"neural network\""],
+ds:["17,26","\"data science\" OR \"big data\" OR \"data mining\" OR \"machine learning\""],
+proddesign:["22,12","\"product design\" OR \"industrial design\" OR \"design thinking\" OR ergonomics"],
+interior:["12,22","\"interior design\" OR \"interior architecture\" OR \"indoor environment\""],
+dkv:["12,33","\"visual communication\" OR \"graphic design\" OR typography OR \"visual culture\""],
+bizmgmt:["14","management OR \"business strategy\" OR marketing OR entrepreneurship"],
+devstudies:["33,20","\"development studies\" OR \"rural development\" OR poverty OR \"sustainable development\""],
+medtech:["22,27","\"medical technology\" OR \"health technology\" OR \"digital health\" OR telemedicine"],
+medicine:["27","medicine OR clinical OR \"randomized controlled trial\" OR patients"],
+techmgmt:["14","\"technology management\" OR \"innovation management\" OR \"technology adoption\" OR \"R&D\""],
+manufacturing:["22","manufacturing OR machining OR \"additive manufacturing\" OR \"lean manufacturing\""],
+energyconv:["21,22","\"energy conversion\" OR \"renewable energy\" OR turbine OR \"power plant\""],
+automation:["22","automation OR PLC OR \"control system\" OR robotics"],
+instrumentation:["22,31","instrumentation OR sensor OR measurement OR calibration"],
+logistics:["14,18","logistics OR \"supply chain\" OR warehousing OR \"inventory management\""],
+bizstat:["18,14","\"business analytics\" OR \"business statistics\" OR forecasting OR \"time series\""],
+infra:["22","\"infrastructure maintenance\" OR \"asset management\" OR pavement OR bridge"],
+midwifery:["29,27","midwifery OR \"maternal health\" OR pregnancy OR childbirth"],
+dentistry:["35","dentistry OR \"oral health\" OR periodontal OR dental"],
+dentalhyg:["35","\"dental hygiene\" OR \"oral hygiene\" OR \"dental caries\" OR \"oral health\""],
+law:["33","law OR legal OR jurisprudence OR \"human rights\""],
+accounting:["14","accounting OR auditing OR \"financial reporting\" OR \"earnings management\""],
+economics:["20","economics OR \"economic growth\" OR \"monetary policy\" OR inflation"],
+islamicecon:["20,14","\"Islamic finance\" OR \"Islamic banking\" OR sharia OR zakat"],
+islamicbiz:["14","\"Islamic business\" OR halal OR \"Islamic marketing\" OR sharia"],
+pharmacy:["30","pharmacy OR pharmaceutical OR \"drug delivery\" OR pharmacology"],
+vet:["34","veterinary OR \"animal health\" OR zoonosis OR \"livestock disease\""],
+pubadmin:["33","\"public administration\" OR governance OR \"public policy\" OR bureaucracy"],
+ir:["33","\"international relations\" OR diplomacy OR \"foreign policy\" OR geopolitics"],
+polsci:["33","\"political science\" OR democracy OR elections OR \"political party\""],
+polgov:["33","\"local government\" OR decentralization OR democracy OR \"political participation\""],
+sociology:["33","sociology OR \"social inequality\" OR \"social change\" OR \"social capital\""],
+comm:["33","communication OR media OR journalism OR \"social media\""],
+library:["33","\"library science\" OR \"information literacy\" OR \"digital library\" OR \"information behavior\""],
+anthro:["33","anthropology OR ethnography OR \"cultural practice\" OR ritual"],
+publichealth:["27","\"public health\" OR epidemiology OR \"health promotion\" OR \"community health\""],
+nutrition:["29,27","nutrition OR dietary OR stunting OR malnutrition"],
+psychology:["32","psychology OR \"mental health\" OR cognition OR wellbeing"],
+indolit:["12,33","\"Indonesian language\" OR \"Indonesian literature\" OR Malay OR Indonesia"],
+englit:["12","\"English literature\" OR \"English language\" OR \"literary criticism\" OR novel"],
+english:["12,33","\"English language teaching\" OR \"English as a foreign language\" OR \"English for specific purposes\""],
+history:["12","history OR historiography OR colonial OR \"Southeast Asia\""],
+japanese:["12,33","\"Japanese language\" OR \"Japanese literature\" OR \"Japanese culture\""],
+japanbiz:["12,33","\"Japanese language\" OR \"business communication\" OR \"Japanese learners\""],
+chinese:["12,33","\"Chinese language\" OR \"Chinese literature\" OR \"Chinese culture\""],
+arabic:["12,33","\"Arabic language\" OR \"Arabic literature\" OR \"Arabic linguistics\""],
+dutch:["12,33","\"Dutch language\" OR \"Dutch literature\" OR \"Dutch colonial\""],
+russian:["12,33","\"Russian language\" OR \"Russian literature\" OR \"Russian culture\""],
+german:["12,33","\"German language\" OR \"German literature\" OR \"German culture\""],
+french:["12,33","\"French language\" OR \"French literature\" OR francophone"],
+korean:["12,33","\"Korean language\" OR \"Korean culture\" OR \"Korean wave\" OR hallyu"],
+javanese:["12,33","Javanese OR \"Java\" OR \"Javanese culture\" OR wayang"],
+nursing:["29","nursing OR nurses OR \"patient care\" OR \"nursing care\""],
+aquaculture:["11","aquaculture OR \"fish farming\" OR shrimp OR tilapia"],
+fishtech:["11","\"fish processing\" OR seafood OR \"fishery products\" OR \"fish quality\""],
+aquaticres:["11,23","\"fisheries management\" OR \"aquatic ecosystem\" OR \"coral reef\" OR \"marine conservation\""],
+nano:["25,22","nanotechnology OR nanomaterials OR nanoparticles OR nanocomposite"],
+robotics:["17,22","robotics OR robot OR \"autonomous systems\" OR \"artificial intelligence\""],
+archaeology:["12,33","archaeology OR excavation OR \"cultural heritage\" OR prehistoric"],
+philosophy:["12","philosophy OR ethics OR epistemology OR metaphysics"],
+criminology:["33","criminology OR crime OR policing OR \"criminal justice\""],
+socwelfare:["33","\"social welfare\" OR \"social work\" OR \"social protection\" OR \"community development\""],
+envhealth:["27,23","\"environmental health\" OR sanitation OR \"air quality\" OR \"environmental exposure\""],
+ohs:["27,22","\"occupational health\" OR \"occupational safety\" OR \"workplace safety\" OR ergonomics"],
+geography:["33,19","geography OR \"land use\" OR GIS OR \"spatial analysis\""],
+geology:["19","geology OR petrology OR tectonics OR stratigraphy"],
+metallurgy:["25","metallurgy OR alloys OR corrosion OR \"mineral processing\""],
+bioprocess:["15,13","bioprocess OR fermentation OR bioreactor OR \"enzyme production\""],
+compsci:["17","\"computer science\" OR algorithm OR \"machine learning\" OR \"distributed systems\""],
+admbiz:["14","\"business administration\" OR marketing OR \"small business\" OR \"consumer behavior\""],
+fiscal:["20,33","taxation OR \"fiscal policy\" OR \"tax compliance\" OR \"public finance\""],
+creativebiz:["14","\"creative industry\" OR \"creative economy\" OR branding OR \"digital marketing\""],
+mediaprod:["33","\"media production\" OR film OR \"video production\" OR broadcasting"],
+physio:["36","physiotherapy OR rehabilitation OR \"physical therapy\" OR \"exercise therapy\""],
+ot:["36","\"occupational therapy\" OR rehabilitation OR \"activities of daily living\""],
+tourism:["14","tourism OR hospitality OR \"destination management\" OR \"tourist behavior\""],
+ecotourism:["14,23","ecotourism OR \"sustainable tourism\" OR \"nature-based tourism\" OR \"community-based tourism\""],
+travel:["14","\"travel agency\" OR \"tour operator\" OR tourism OR \"travel behavior\""],
+records:["33","\"records management\" OR archives OR \"information governance\" OR \"digital preservation\""],
+pr:["33","\"public relations\" OR \"corporate communication\" OR \"crisis communication\""],
+tax:["20,14","taxation OR \"tax compliance\" OR \"tax administration\" OR \"tax avoidance\""],
+hospadmin:["27,14","\"hospital management\" OR \"health administration\" OR \"health services management\""],
+advertising:["14,33","advertising OR \"marketing communication\" OR \"brand awareness\""],
+banking:["20","banking OR \"bank performance\" OR \"financial institutions\" OR fintech"],
+officeadmin:["14","\"office administration\" OR \"administrative management\" OR \"office automation\""],
+insurance:["20","insurance OR actuarial OR \"risk management\" OR reinsurance"],
+digitalcomm:["33","\"digital communication\" OR \"social media\" OR \"digital media\" OR influencer"],
+envgeo:["23,33","\"environmental geography\" OR \"land use change\" OR watershed OR \"environmental management\""],
+cartography:["19,33","cartography OR \"remote sensing\" OR \"geographic information system\" OR mapping"],
+regdev:["33,20","\"regional development\" OR \"rural development\" OR \"spatial planning\" OR \"local economic development\""],
+policy:["33","\"public policy\" OR \"public management\" OR governance OR \"policy implementation\""],
+socdev:["33","\"social development\" OR \"community development\" OR \"social welfare\" OR empowerment"],
+forestry:["11","forestry OR \"forest management\" OR deforestation OR \"forest ecology\""],
+forestmgmt:["11","\"forest management\" OR silviculture OR \"forest plantation\" OR \"community forestry\""],
+elins:["31,22","electronics OR instrumentation OR sensor OR \"signal processing\""],
+agronomy:["11","agronomy OR \"crop yield\" OR \"crop production\" OR \"plant breeding\""],
+soil:["11","\"soil science\" OR \"soil fertility\" OR \"soil carbon\" OR \"soil health\""],
+plantprot:["11","\"plant protection\" OR \"plant pathology\" OR \"pest management\" OR biocontrol"],
+agrimicro:["24,11","\"agricultural microbiology\" OR rhizosphere OR \"plant growth-promoting\" OR biofertilizer"],
+agribiz:["20,11","agribusiness OR \"agricultural economics\" OR farmers OR \"food security\""],
+agriext:["11,33","\"agricultural extension\" OR farmers OR \"agricultural communication\" OR \"technology adoption\""],
+animalsci:["11","\"animal science\" OR livestock OR poultry OR \"animal nutrition\""],
+agreng:["22,11","\"agricultural engineering\" OR irrigation OR \"farm machinery\" OR \"precision agriculture\""],
+agroind:["11,14","agroindustry OR \"agricultural products\" OR \"supply chain\" OR \"food industry\""],
+agroprod:["11","\"product development\" OR agroindustry OR \"functional food\" OR \"food product\""],
+nuclear:["21,31","\"nuclear engineering\" OR \"nuclear reactor\" OR radiation OR \"nuclear safety\""],
+geodesy:["19,22","geodesy OR GNSS OR surveying OR \"satellite positioning\""],
+geoleng:["19","geology OR \"engineering geology\" OR \"petroleum geology\" OR volcanology"],
+envinfra:["23,22","\"water supply\" OR sanitation OR \"wastewater treatment\" OR \"drinking water\""],
+waterres:["23,22","hydrology OR \"water resources\" OR flood OR \"river basin\""],
+gis:["19,33","\"geographic information system\" OR GIS OR \"spatial analysis\" OR \"remote sensing\""],
+psacc:["14","\"public sector accounting\" OR \"government accounting\" OR \"public financial management\""],
+property:["14,20","\"real estate\" OR \"property valuation\" OR \"housing market\""],
+him:["36,27","\"health information management\" OR \"electronic health records\" OR \"medical records\""],
+regecon:["20","\"regional economics\" OR \"local economic development\" OR \"regional growth\""],
+heavyequip:["22","\"heavy equipment\" OR \"maintenance management\" OR \"predictive maintenance\""],
+electrotech:["22","\"electrical engineering\" OR \"power system\" OR \"electrical installation\""],
+instctrl:["22","instrumentation OR \"control system\" OR \"process control\" OR PID"],
+internet:["17","\"internet of things\" OR \"computer network\" OR \"wireless network\" OR \"network security\""],
+mechtech:["22","\"mechanical engineering\" OR manufacturing OR maintenance OR \"vehicle\""],
+buildconst:["22","\"construction management\" OR \"building construction\" OR \"construction project\""],
+software:["17","\"software engineering\" OR \"software development\" OR \"software testing\""],
+survey:["19,22","surveying OR mapping OR \"land surveying\" OR photogrammetry"],
+vettech:["34","veterinary OR \"animal health\" OR zoonosis OR \"veterinary public health\""],
+finance:["20","finance OR \"asset pricing\" OR \"corporate finance\" OR \"financial markets\""],
+aero:["22","aerospace OR aircraft OR aerodynamics OR spacecraft"],
+ling:["12,33","linguistics OR syntax OR phonology OR \"language acquisition\""]
+};
+
+/* ---------- default catalog: [university, [faculty, [program|profile|level]]] ---------- */
+const CAT=[
+{u:"ITS",name:"Institut Teknologi Sepuluh Nopember",city:"Surabaya",f:[
+ ["Faculty of Science and Data Analytics",["Physics|physics","Mathematics|math","Statistics|stat","Chemistry|chem","Biology|bio","Actuarial Science|actuarial"]],
+ ["Faculty of Industrial Technology and Systems Engineering",["Mechanical Engineering|mecheng","Chemical Engineering|chemeng","Engineering Physics|engphys","Systems and Industrial Engineering|indeng","Materials and Metallurgical Engineering|materials","Food Engineering|food","Process Safety Engineering|procsafe"]],
+ ["Faculty of Civil, Planning and Geo Engineering",["Civil Engineering|civil","Architecture|arch","Environmental Engineering|enveng","Urban and Regional Planning|planning","Geomatics Engineering|geomatics","Geophysical Engineering|geophys"]],
+ ["Faculty of Marine Technology",["Naval Architecture|naval","Marine Engineering|marineeng","Ocean Engineering|ocean","Sea Transportation Engineering|seatrans"]],
+ ["Faculty of Electrical Technology and Intelligent Informatics",["Electrical Engineering|ee","Biomedical Engineering|biomed","Computer Engineering|compeng","Informatics|informatics","Information Systems|infosys","Information Technology|it"]],
+ ["Faculty of Creative Design and Digital Business",["Industrial Product Design|proddesign","Interior Design|interior","Visual Communication Design|dkv","Business Management|bizmgmt","Development Studies|devstudies"]],
+ ["Faculty of Medicine and Health",["Medical Technology|medtech","Medicine|medicine"]],
+ ["Faculty of Vocational Studies",["Manufacturing Engineering Technology|manufacturing|D4","Energy Conversion Engineering Technology|energyconv|D4","Automation Engineering Technology|automation|D4","Industrial Chemical Engineering Technology|chemeng|D4","Instrumentation Engineering Technology|instrumentation|D4","Civil Infrastructure Engineering|infra|D4","Business Statistics|bizstat|D4","Applied Logistics Analytics|logistics|D4"]],
+ ["Interdisciplinary School of Management and Technology",["Technology Management|techmgmt|S2"]]]},
+{u:"UNAIR",name:"Universitas Airlangga",city:"Surabaya",f:[
+ ["Faculty of Medicine",["Medicine|medicine","Midwifery|midwifery"]],
+ ["Faculty of Dental Medicine",["Dentistry|dentistry"]],
+ ["Faculty of Law",["Law|law"]],
+ ["Faculty of Economics and Business",["Accounting|accounting","Management|bizmgmt","Economics|economics","Islamic Economics|islamicecon"]],
+ ["Faculty of Pharmacy",["Pharmacy|pharmacy"]],
+ ["Faculty of Veterinary Medicine",["Veterinary Medicine|vet"]],
+ ["Faculty of Social and Political Sciences",["Public Administration|pubadmin","International Relations|ir","Political Science|polsci","Sociology|sociology","Communication|comm","Information and Library Science|library","Anthropology|anthro"]],
+ ["Faculty of Science and Technology",["Mathematics|math","Information Systems|infosys","Statistics|stat","Chemistry|chem","Biology|bio","Environmental Engineering|enveng","Physics|physics","Biomedical Engineering|biomed"]],
+ ["Faculty of Public Health",["Public Health|publichealth","Nutrition|nutrition"]],
+ ["Faculty of Psychology",["Psychology|psychology"]],
+ ["Faculty of Humanities",["Indonesian Language and Literature|indolit","English Language and Literature|englit","History|history","Japanese Language and Literature|japanese"]],
+ ["Faculty of Nursing",["Nursing|nursing"]],
+ ["Faculty of Fisheries and Marine Science",["Aquaculture|aquaculture","Fishery Product Technology|fishtech"]],
+ ["Faculty of Advanced Technology and Multidiscipline",["Industrial Engineering|indeng","Electrical Engineering|ee","Nanotechnology Engineering|nano","Robotics and Artificial Intelligence Engineering|robotics","Data Science Technology|ds"]],
+ ["FIKKIA (Banyuwangi campus)",["Veterinary Medicine|vet","Public Health|publichealth","Aquaculture|aquaculture","Medicine|medicine"]]]},
+{u:"UI",name:"Universitas Indonesia",city:"Depok and Jakarta",f:[
+ ["Faculty of Medicine",["Medical Doctor Education|medicine"]],
+ ["Faculty of Dentistry",["Dental Education|dentistry"]],
+ ["Faculty of Nursing",["Nursing|nursing"]],
+ ["Faculty of Pharmacy",["Pharmacy|pharmacy"]],
+ ["Faculty of Public Health",["Public Health|publichealth","Nutrition|nutrition","Environmental Health|envhealth","Occupational Health and Safety|ohs"]],
+ ["Faculty of Mathematics and Natural Sciences",["Mathematics|math","Statistics|stat","Actuarial Science|actuarial","Physics|physics","Geophysics|geophys","Chemistry|chem","Biology|bio","Geography|geography","Geology|geology"]],
+ ["Faculty of Engineering",["Civil Engineering|civil","Environmental Engineering|enveng","Mechanical Engineering|mecheng","Naval Engineering|naval","Electrical Engineering|ee","Computer Engineering|compeng","Biomedical Engineering|biomed","Metallurgical and Materials Engineering|metallurgy","Chemical Engineering|chemeng","Bioprocess Technology|bioprocess","Industrial Engineering|indeng","Architecture|arch","Interior Architecture|interior"]],
+ ["Faculty of Computer Science",["Computer Science|compsci","Information Systems|infosys"]],
+ ["Faculty of Law",["Law|law"]],
+ ["Faculty of Economics and Business",["Management|bizmgmt","Accounting|accounting","Economics|economics","Islamic Economics|islamicecon","Islamic Business|islamicbiz"]],
+ ["Faculty of Administrative Science",["Public Administration|pubadmin","Business Administration|admbiz","Fiscal Administration|fiscal"]],
+ ["Faculty of Social and Political Sciences",["Communication|comm","Political Science|polsci","Sociology|sociology","Social Anthropology|anthro","Criminology|criminology","International Relations|ir","Social Welfare|socwelfare"]],
+ ["Faculty of Psychology",["Psychology|psychology"]],
+ ["Faculty of Humanities",["Indonesian Archaeology|archaeology","History|history","Philosophy|philosophy","Library Science|library","Indonesian Literature|indolit","Javanese Literature|javanese","English Literature|englit","Japanese Literature|japanese","Chinese Literature|chinese","Arabic Literature|arabic","Dutch Literature|dutch","Russian Literature|russian","German Literature|german","French Literature|french","Korean Language and Culture|korean"]],
+ ["New programs (faculty to be confirmed)",["Artificial Intelligence|ai"]],
+ ["Vocational Education Program",["Creative Business|creativebiz|D4","Media Production|mediaprod|D4","Physiotherapy|physio|D4","Tourism Business Management|tourism|D4","Records and Archives Management|records|D4","Occupational Therapy|ot|D4","Digital Communication and Media|digitalcomm|D4","Ecotourism|ecotourism|D4","Public Relations|pr|D3","Accounting|accounting|D3","Hospital Administration|hospadmin|D3","Tax Administration|tax|D3","Creative Advertising|advertising|D3","Multimedia Broadcasting|mediaprod|D3","Finance and Banking Administration|banking|D3","Office Administration|officeadmin|D3","Insurance and Actuarial Administration|insurance|D3"]]]},
+{u:"UGM",name:"Universitas Gadjah Mada",city:"Yogyakarta",f:[
+ ["Faculty of Biology",["Biology|bio"]],
+ ["Faculty of Economics and Business",["Accounting|accounting","Economics|economics","Management|bizmgmt"]],
+ ["Faculty of Pharmacy",["Pharmacy|pharmacy"]],
+ ["Faculty of Philosophy",["Philosophy|philosophy"]],
+ ["Faculty of Geography",["Environmental Geography|envgeo","Cartography and Remote Sensing|cartography","Regional Development|regdev"]],
+ ["Faculty of Law",["Law|law"]],
+ ["Faculty of Cultural Sciences",["Cultural Anthropology|anthro","Archaeology|archaeology","Japanese Language and Culture|japanese","Korean Language and Culture|korean","French Language and Literature|french","Indonesian Language and Literature|indolit","Javanese Language, Literature and Culture|javanese","Arabic Literature|arabic","English Literature|englit","History|history","Tourism|tourism"]],
+ ["Faculty of Social and Political Sciences",["International Relations|ir","Communication|comm","Public Policy and Management|policy","Social Development and Welfare|socdev","Politics and Government|polgov","Sociology|sociology"]],
+ ["Faculty of Veterinary Medicine",["Veterinary Medicine|vet"]],
+ ["Faculty of Dentistry",["Dentistry|dentistry","Dental Hygiene|dentalhyg"]],
+ ["Faculty of Medicine, Public Health and Nursing",["Medicine|medicine","Nursing|nursing","Nutrition|nutrition"]],
+ ["Faculty of Forestry",["Forestry|forestry"]],
+ ["Faculty of Mathematics and Natural Sciences",["Mathematics|math","Statistics|stat","Actuarial Science|actuarial","Physics|physics","Geophysics|geophys","Chemistry|chem","Computer Science|compsci","Electronics and Instrumentation|elins"]],
+ ["Faculty of Agriculture",["Agronomy|agronomy","Soil Science|soil","Plant Protection|plantprot","Agricultural Microbiology|agrimicro","Agricultural Economics and Agribusiness|agribiz","Agricultural Extension and Communication|agriext","Aquaculture|aquaculture","Aquatic Resources Management|aquaticres","Fishery Product Technology|fishtech"]],
+ ["Faculty of Animal Science",["Animal Science and Industry|animalsci"]],
+ ["Faculty of Psychology",["Psychology|psychology"]],
+ ["Faculty of Engineering",["Civil Engineering|civil","Mechanical Engineering|mecheng","Electrical Engineering|ee","Chemical Engineering|chemeng","Industrial Engineering|indeng","Engineering Physics|engphys","Nuclear Engineering|nuclear","Geodetic Engineering|geodesy","Geological Engineering|geoleng","Biomedical Engineering|biomed","Environmental Infrastructure Engineering|envinfra","Water Resources Engineering|waterres","Architecture|arch","Urban and Regional Planning|planning","Information Technology|it"]],
+ ["Faculty of Agricultural Technology",["Agricultural Engineering|agreng","Agro-industrial Technology|agroind","Food and Agricultural Product Technology|food"]],
+ ["Vocational School",["Public Sector Accounting|psacc|D4","English|english|D4","Japanese for Business and Professional Communication|japanbiz|D4","Travel Business|travel|D4","Property Management and Valuation|property|D4","Health Information Management|him|D4","Regional Economic Development|regecon|D4","Archive and Records Management|records|D4","Forest Management|forestmgmt|D4","Agro-industrial Product Development|agroprod|D4","Banking|banking|D4","Geographic Information Systems|gis|D4","Civil Infrastructure Management and Maintenance Engineering|infra|D4","Heavy Equipment Management and Maintenance Engineering|heavyequip|D4","Electrical Engineering Technology|electrotech|D4","Instrumentation and Control Engineering Technology|instctrl|D4","Internet Engineering Technology|internet|D4","Mechanical Engineering Technology|mechtech|D4","Civil Building Construction Engineering Technology|buildconst|D4","Software Engineering Technology|software|D4","Basic Survey and Mapping Technology|survey|D4","Veterinary Technology|vettech|D4"]]]}
+];
+/* ---------- subject templates for universities without a detailed program list ---------- */
+const TPL={
+comp:[["Faculty of Science",["Mathematics|math","Statistics|stat","Physics|physics","Chemistry|chem","Biology|bio","Computer Science|compsci","Earth Sciences|geology"]],
+ ["Faculty of Engineering",["Civil Engineering|civil","Mechanical Engineering|mecheng","Electrical Engineering|ee","Chemical Engineering|chemeng","Biomedical Engineering|biomed","Materials Science and Engineering|materials","Industrial Engineering|indeng","Environmental Engineering|enveng"]],
+ ["Faculty of Medicine and Health Sciences",["Medicine|medicine","Nursing|nursing","Public Health|publichealth","Pharmacy|pharmacy","Dentistry|dentistry","Nutrition|nutrition"]],
+ ["School of Business and Economics",["Economics|economics","Accounting|accounting","Management|bizmgmt","Finance|finance"]],
+ ["School of Law",["Law|law"]],
+ ["Faculty of Social Sciences",["Political Science|polsci","International Relations|ir","Sociology|sociology","Psychology|psychology","Anthropology|anthro","Communication and Media|comm","Public Policy|policy","Geography|geography"]],
+ ["Faculty of Arts and Humanities",["History|history","Philosophy|philosophy","English Literature|englit","Linguistics|ling","Archaeology|archaeology"]],
+ ["Faculty of Architecture and Planning",["Architecture|arch","Urban Planning|planning"]],
+ ["Faculty of Agriculture and Environment",["Agriculture|agronomy","Food Science|food","Environmental Science|envgeo","Forestry|forestry"]]],
+tech:[["School of Science",["Mathematics|math","Statistics|stat","Physics|physics","Chemistry|chem","Biology|bio","Earth Sciences|geology"]],
+ ["School of Engineering",["Civil Engineering|civil","Mechanical Engineering|mecheng","Electrical Engineering|ee","Chemical Engineering|chemeng","Biomedical Engineering|biomed","Materials Science and Engineering|materials","Aerospace Engineering|aero","Nuclear Engineering|nuclear","Industrial Engineering|indeng","Environmental Engineering|enveng"]],
+ ["School of Computing",["Computer Science|compsci","Artificial Intelligence|ai","Data Science|ds","Information Systems|infosys"]],
+ ["School of Management and Economics",["Technology Management|techmgmt","Economics|economics","Management|bizmgmt","Finance|finance"]],
+ ["School of Architecture and Planning",["Architecture|arch","Urban Planning|planning"]]],
+agri:[["Faculty of Agriculture",["Agronomy|agronomy","Soil Science|soil","Plant Protection|plantprot","Agricultural Extension|agriext"]],
+ ["Faculty of Animal Science",["Animal Science|animalsci"]],["Faculty of Veterinary Medicine",["Veterinary Medicine|vet"]],["Faculty of Forestry",["Forestry|forestry"]],
+ ["Faculty of Fisheries and Marine Science",["Aquaculture|aquaculture","Aquatic Resources Management|aquaticres","Fishery Product Technology|fishtech"]],
+ ["Faculty of Agricultural Technology",["Food Science and Technology|food","Agricultural Engineering|agreng","Agro-industrial Technology|agroind"]],
+ ["Faculty of Mathematics and Natural Sciences",["Mathematics|math","Statistics|stat","Biology|bio","Chemistry|chem","Physics|physics","Computer Science|compsci"]],
+ ["Faculty of Economics and Management",["Economics|economics","Management|bizmgmt","Agribusiness|agribiz"]]]};
+/* ---------- top 10 universities per country: [name, QS 2027 world rank where confirmed, template] ---------- */
+const GLOBAL=[
+["Indonesia",[["Universitas Indonesia","191","UI"],["Universitas Gadjah Mada","206","UGM"],["Universitas Airlangga","276","UNAIR"],["Institut Teknologi Bandung","287","tech"],["IPB University","419","agri"],["Universitas Padjadjaran","496"],["Institut Teknologi Sepuluh Nopember","497","ITS"],["Universitas Brawijaya","616"],["Universitas Diponegoro","662"],["Universitas Hasanuddin","851-900"]]],
+["United States",[["Massachusetts Institute of Technology","1","tech"],["Stanford University","2"],["Harvard University","5"],["California Institute of Technology","7","tech"],["University of Pennsylvania","15"],["Cornell University","16"],["Yale University","16"],["Johns Hopkins University","20"],["University of California, Berkeley","20"],["University of Chicago","24"]]],
+["United Kingdom",[["Imperial College London","2","tech"],["University of Oxford","4"],["University of Cambridge","6"],["University College London","8"],["University of Edinburgh","35"],["King's College London","37"],["University of Manchester","40"],["London School of Economics and Political Science",""],["University of Bristol",""],["University of Warwick",""]]],
+["China",[["Peking University","13"],["Tsinghua University","14"],["Fudan University","26"],["Shanghai Jiao Tong University","36"],["Zhejiang University","47"],["Nanjing University",""],["University of Science and Technology of China","","tech"],["Wuhan University",""],["Tongji University",""],["Sun Yat-sen University",""]]],
+["Japan",[["University of Tokyo","39"],["Kyoto University",""],["Institute of Science Tokyo","","tech"],["Osaka University",""],["Tohoku University",""],["Nagoya University",""],["Kyushu University",""],["Hokkaido University",""],["Keio University",""],["Waseda University",""]]],
+["South Korea",[["Seoul National University","38"],["Yonsei University","42"],["KAIST","","tech"],["Korea University",""],["POSTECH","","tech"],["Sungkyunkwan University",""],["Hanyang University",""],["Kyung Hee University",""],["Ewha Womans University",""],["Sogang University",""]]],
+["Australia",[["University of New South Wales","19"],["University of Melbourne","22"],["University of Sydney","28"],["Australian National University","29"],["Monash University","31"],["University of Queensland","40"],["University of Western Australia",""],["Adelaide University",""],["University of Technology Sydney",""],["RMIT University",""]]],
+["Germany",[["Technical University of Munich","25","tech"],["Ludwig Maximilian University of Munich",""],["Heidelberg University",""],["Free University of Berlin",""],["Karlsruhe Institute of Technology","","tech"],["Humboldt University of Berlin",""],["Technical University of Berlin","","tech"],["RWTH Aachen University","","tech"],["University of Freiburg",""],["University of Tübingen",""]]],
+["Canada",[["McGill University","30"],["University of Toronto","32"],["University of British Columbia","45"],["University of Alberta",""],["University of Waterloo",""],["Université de Montréal",""],["McMaster University",""],["University of Ottawa",""],["University of Calgary",""],["Western University",""]]],
+["Malaysia",[["Universiti Malaya","56"],["Universiti Sains Malaysia","128"],["Universiti Kebangsaan Malaysia","130"],["Universiti Putra Malaysia","138"],["Universiti Teknologi Malaysia","158","tech"],["Taylor's University",""],["UCSI University",""],["Universiti Teknologi PETRONAS","","tech"],["Universiti Teknologi MARA",""],["International Islamic University Malaysia",""]]],
+["South Africa",[["University of Cape Town","184"],["University of Johannesburg","292"],["Stellenbosch University","296"],["University of the Witwatersrand","302"],["University of Pretoria","326"],["University of KwaZulu-Natal","600"],["Rhodes University","901-950"],["University of South Africa","951-1000"],["North-West University","1001-1200"],["University of the Free State","1001-1200"]]]];
+const DET=Object.fromEntries(CAT.map(c=>[c.u,c]));
+const ALLU=[];GLOBAL.forEach(([cty,list])=>list.forEach(([name,rank,t])=>{const d=DET[t];
+ ALLU.push(d?{u:d.u,name:d.name,cty,rank,f:d.f,detailed:true}:{u:slug(name),name,cty,rank,f:TPL[t||"comp"]})}));
+const UNIS=Object.fromEntries(ALLU.map(x=>[x.u,x.name]));
+const UMETA=Object.fromEntries(ALLU.map(x=>[x.u,x]));
+const COUNTRIES=GLOBAL.map(g=>g[0]);
+const FIELDS={11:"Agricultural and Biological Sciences",12:"Arts and Humanities",13:"Biochemistry, Genetics and Molecular Biology",14:"Business, Management and Accounting",15:"Chemical Engineering",16:"Chemistry",17:"Computer Science",18:"Decision Sciences",19:"Earth and Planetary Sciences",20:"Economics, Econometrics and Finance",21:"Energy",22:"Engineering",23:"Environmental Science",24:"Immunology and Microbiology",25:"Materials Science",26:"Mathematics",27:"Medicine",28:"Neuroscience",29:"Nursing",30:"Pharmacology, Toxicology and Pharmaceutics",31:"Physics and Astronomy",32:"Psychology",33:"Social Sciences",34:"Veterinary",35:"Dentistry",36:"Health Professions"};
+const TIERS={top10:"Top 10% cited",top1:"Top 1% cited",doaj:"DOAJ journals",all:"All open access"};
+const DBS={
+ all:{n:"All databases",f:"",d:"Open-access articles from every publisher in the index."},
+ sd:{n:"ScienceDirect",f:"primary_location.source.host_organization_lineage:P4310320990",d:"Open-access articles in Elsevier journals, the publisher behind ScienceDirect."},
+ sn:{n:"Springer Nature",f:"primary_location.source.host_organization_lineage:P4310319965",d:"Open-access articles in Springer, Nature, BMC and other Springer Nature journals."},
+ wos:{n:"Web of Science / Scopus",f:"primary_location.source.is_core:true",d:"Open-access articles in internationally indexed core journals (CWTS core list). The open index cannot confirm Web of Science or Scopus membership directly, so this is the closest open equivalent."},
+ pm:{n:"PubMed",f:"has_pmid:true",d:"Open-access articles that have a PubMed record."},
+ ieee:{n:"IEEE Xplore",f:"primary_location.source.host_organization_lineage:P4310319808",d:"Open-access articles in IEEE journals and conference proceedings, as published on IEEE Xplore."},
+ tf:{n:"Taylor & Francis Online",f:"primary_location.source.host_organization_lineage:P4310320547",d:"Open-access articles in Taylor & Francis and Routledge journals."}};
+const OAS={"":"Any open access","gold|diamond":"Gold and diamond","green":"Green (repository)","hybrid":"Hybrid","bronze":"Bronze"};
+const SORTS={"relevance_score:desc":"Most relevant","cited_by_count:desc":"Most cited","publication_date:desc":"Newest"};
+
+/* ---------- storage ---------- */
+const K={inst:"opl.inst.v1",cat:"opl.catalog.v2",lib:"opl.library.v1",set:"opl.settings.v1",cov:"opl.coverage.v1",last:"opl.last.v1"};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("Could not save in this browser");return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const thisYear=new Date().getFullYear();
+let S=Object.assign({key:"",email:"",tier:"top10",from:2015,to:thisYear,per:25,lang:"",types:"article|review"},LS.get(K.set,{}));
+function slug(s){return s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"")}
+function expand(raw){const out=[];raw.forEach(u=>u.f.forEach(([fac,ps])=>ps.forEach(p=>{const [name,key,lvl]=p.split("|");const pr=P[key]||["","\""+name+"\""];out.push({id:u.u+"/"+slug(fac)+"/"+slug(name)+"-"+(lvl||"s1").toLowerCase(),u:u.u,fac,name,level:lvl||"S1",fields:pr[0],q:pr[1]})})));return out}
+let PROGS=LS.get(K.cat,null)||expand(ALLU);
+let LIB=LS.get(K.lib,null)||{colls:["Reading list"],items:{}};
+let COV=LS.get(K.cov,{});
+const saveLib=()=>{LS.set(K.lib,LIB);updLibCount()};
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const safe=u=>/^https?:\/\//i.test(u||"")?u:"";
+const fmt=n=>Number(n||0).toLocaleString("en-US");
+let tt;function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>e.classList.remove("on"),2200)}
+function opts(map,sel){return Object.entries(map).map(([k,v])=>`<option value="${esc(k)}"${k===String(sel)?" selected":""}>${esc(v)}</option>`).join("")}
+function download(name,text,type){try{const b=new Blob([text],{type:type||"text/plain"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){showText("Copy this export",text)}}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast("Copied")}catch(e){showText("Copy this text",t)}}
+const dlg=$("#dlg");
+function openDlg(html){$("#dlgBody").innerHTML=html;try{dlg.showModal()}catch(e){dlg.setAttribute("open","")}}
+function showText(title,t){openDlg(`<h3>${esc(title)}</h3><textarea rows="12" readonly>${esc(t)}</textarea><div class="tools"><button data-close>Close</button></div>`)}
+dlg.addEventListener("click",e=>{if(e.target===dlg||e.target.closest("[data-close]"))dlg.close()});
+
+/* ---------- OpenAlex ---------- */
+const API="https://api.openalex.org/works";
+function filterStr(o){const f=["open_access.is_oa:true"];
+ if(o.db&&DBS[o.db]&&DBS[o.db].f)f.push(DBS[o.db].f);
+ if(o.inst&&/^I\d+$/.test(o.inst))f.push("authorships.institutions.lineage:"+o.inst);
+ if(o.types)f.push("type:"+o.types);
+ if(o.tier==="top1")f.push("citation_normalized_percentile.is_in_top_1_percent:true");
+ else if(o.tier==="top10")f.push("citation_normalized_percentile.is_in_top_10_percent:true");
+ else if(o.tier==="doaj")f.push("primary_location.source.is_in_doaj:true");
+ if(o.from&&o.to)f.push("publication_year:"+o.from+"-"+o.to);
+ if(o.oa)f.push("open_access.oa_status:"+o.oa);
+ if(o.lang)f.push("language:"+o.lang);
+ if(o.fields)f.push("primary_topic.field.id:"+o.fields.split(",").map(x=>"fields/"+x.trim()).join("|"));
+ return f.join(",")}
+function apiUrl(o){const p=new URLSearchParams();if(o.q)p.set("search",o.q);p.set("filter",filterStr(o));
+ let sort=o.sort||"cited_by_count:desc";if(sort.startsWith("relevance")&&!o.q)sort="cited_by_count:desc";p.set("sort",sort);
+ p.set("per_page",o.per||25);p.set("page",o.page||1);if(S.key)p.set("api_key",S.key);if(S.email)p.set("mailto",S.email);return API+"?"+p}
+const cache=new Map();
+async function getJ(u){if(cache.has(u))return cache.get(u);let r;try{r=await fetch(u)}catch(e){const er=new Error("Could not reach OpenAlex. Check your internet connection.");er.status=0;throw er}
+ if(!r.ok){const er=new Error(r.status===429||r.status===402?"Today's search allowance is used up. Add or check your free API key in Settings, or try again after midnight UTC.":r.status===401||r.status===403?"OpenAlex refused the API key. Check it in Settings.":"OpenAlex answered with an error ("+r.status+").");er.status=r.status;throw er}
+ const j=await r.json();cache.set(u,j);return j}
+async function query(o){try{const j=await getJ(apiUrl(o));if(o.fields&&j.meta&&j.meta.count===0){const k=await getJ(apiUrl({...o,fields:""}));return {...k,broad:true}}return j}
+ catch(e){if(o.fields&&e.status===400){const k=await getJ(apiUrl({...o,fields:""}));return {...k,broad:true}}throw e}}
+function absText(ii){if(!ii)return "";const w=[];for(const [t,ps] of Object.entries(ii))for(const p of ps)w[p]=t;return w.filter(Boolean).join(" ")}
+function norm(w){const best=w.best_oa_location||{},prim=w.primary_location||{},src=prim.source||best.source||{},oa=w.open_access||{},cp=w.citation_normalized_percentile||{};
+ return {id:String(w.id||"").replace("https://openalex.org/",""),doi:w.doi||"",title:w.display_name||w.title||"Untitled",year:w.publication_year||"",cites:w.cited_by_count||0,
+ authors:(w.authorships||[]).map(a=>a.author&&a.author.display_name).filter(Boolean),venue:src.display_name||"",oa:oa.oa_status||"",
+ pdf:safe(best.pdf_url)||"",page:safe(best.landing_page_url)||safe(oa.oa_url)||safe(w.doi)||"",license:best.license||"",top1:!!cp.is_in_top_1_percent,top10:!!cp.is_in_top_10_percent,type:w.type||"",abs:absText(w.abstract_inverted_index).slice(0,2500)}}
+
+/* ---------- citations and exports ---------- */
+function apaName(n){const p=n.trim().split(/\s+/);if(p.length<2)return n;const last=p.pop();return last+", "+p.map(x=>x[0]+".").join(" ")}
+function apa(x){const a=x.authors.slice(0,20).map(apaName);const au=a.length>1?a.slice(0,-1).join(", ")+", & "+a[a.length-1]:(a[0]||"");return `${au} (${x.year}). ${x.title}. ${x.venue?x.venue+". ":""}${x.doi||x.page}`}
+function bibKey(x){return (x.authors[0]||"anon").split(/\s+/).pop().replace(/[^A-Za-z]/g,"")+x.year+(x.id||"").slice(-4)}
+function bib(x){return `@article{${bibKey(x)},\n  title = {${x.title}},\n  author = {${x.authors.join(" and ")}},\n  journal = {${x.venue}},\n  year = {${x.year}},\n  doi = {${(x.doi||"").replace("https://doi.org/","")}},\n  url = {${x.pdf||x.page}}\n}`}
+function ris(x){return ["TY  - JOUR",...x.authors.map(a=>"AU  - "+a),"TI  - "+x.title,"JO  - "+x.venue,"PY  - "+x.year,"DO  - "+(x.doi||"").replace("https://doi.org/",""),"UR  - "+(x.pdf||x.page),"ER  - "].join("\n")}
+const csvCell=v=>"\""+String(v??"").replace(/"/g,"\"\"")+"\"";
+
+/* ---------- results component ---------- */
+let CUR=[];
+function paperHTML(x,i){const saved=!!LIB.items[x.id];
+ return `<article class="paper"><h3><a href="${esc(x.pdf||x.page)}" target="_blank" rel="noopener">${esc(x.title)}</a></h3>
+ <p class="meta">${esc(x.authors.slice(0,4).join(", "))}${x.authors.length>4?" et al.":""}${x.venue?" · <i>"+esc(x.venue)+"</i>":""} · ${esc(x.year)} · ${fmt(x.cites)} citations</p>
+ <div class="badges">${x.top1?'<span class="bdg t">Top 1% cited</span>':x.top10?'<span class="bdg t">Top 10% cited</span>':""}<span class="bdg oa">Free: ${esc(x.oa||"open")}</span>${x.license?'<span class="bdg">'+esc(x.license.toUpperCase())+"</span>":""}${x.type?'<span class="bdg">'+esc(x.type)+"</span>":""}</div>
+ <div class="acts">${x.pdf?`<a class="btn pri" href="${esc(x.pdf)}" target="_blank" rel="noopener">Read PDF</a>`:""}${x.page?`<a class="btn" href="${esc(x.page)}" target="_blank" rel="noopener">Article page</a>`:""}
+ <button data-i="${i}" data-a="abs">Abstract</button><button data-i="${i}" data-a="cite">Cite</button><button data-i="${i}" data-a="save" aria-pressed="${saved}">${saved?"Saved":"Save"}</button></div></article>`}
+function resultsShell(id,ctx){return `<div class="bar" id="${id}Bar">
+ <label class="q">${ctx==="search"?"Search all subjects":"Keywords within this program"}<input name="q" placeholder="${ctx==="search"?"e.g. working capital SMEs":"optional, e.g. Indonesia"}"></label>
+ <label>Quality tier<select name="tier">${opts(TIERS,S.tier)}</select></label>
+ <label>Year range<span class="yr"><input name="from" type="number" value="${S.from}" aria-label="From year"><input name="to" type="number" value="${S.to}" aria-label="To year"></span></label>
+ <label>Access type<select name="oa">${opts(OAS,"")}</select></label>
+ <label>Language<select name="lang">${opts({"":"Any","en":"English","id":"Indonesian"},S.lang)}</select></label>
+ <label>Sort<select name="sort">${opts(SORTS,"cited_by_count:desc")}</select></label>
+ ${ctx==="search"?"":`<label class="chk"><span><input type="checkbox" name="mine"> Only authors from this university</span></label>`}
+ <button class="pri" name="go">Search</button></div><div id="${id}Out"></div>`}
+function readBar(id){const b=$("#"+id+"Bar"),g=n=>b.querySelector(`[name=${n}]`).value.trim(),m=b.querySelector("[name=mine]");return {uq:g("q"),tier:g("tier"),from:+g("from")||S.from,to:+g("to")||S.to,oa:g("oa"),lang:g("lang"),sort:g("sort"),mine:!!(m&&m.checked)}}
+async function instId(u){const c=LS.get(K.inst,{});if(c[u])return c[u];const p=new URLSearchParams({search:UNIS[u]||u,per_page:"1"});if(S.key)p.set("api_key",S.key);
+ const j=await getJ("https://api.openalex.org/institutions?"+p);const r=j.results&&j.results[0];if(!r)return "";const id=String(r.id).replace("https://openalex.org/","");c[u]=id;LS.set(K.inst,c);return id}
+async function run(id,base,page){const out=$("#"+id+"Out"),f=readBar(id);
+ let q=base.q||"";if(f.uq)q=q?`(${q}) AND (${f.uq})`:f.uq;
+ if(!q&&!base.fields){out.innerHTML='<p class="msg">Type a topic to search across every subject.</p>';return}
+ const o={q,db:curDb,fields:base.fields||"",tier:f.tier,from:f.from,to:f.to,oa:f.oa,lang:f.lang,types:S.types,sort:f.sort,per:S.per,page};
+ out.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+ try{if(f.mine&&base.u){o.inst=await instId(base.u);if(!o.inst)toast("Could not find this university in the index, showing all authors")}
+  const j=await query(o);CUR=(j.results||[]).map(norm);const n=j.meta?j.meta.count:0,per=+S.per,max=Math.min(Math.ceil(n/per),Math.floor(10000/per));
+  const head=$("#"+id+"Count");if(head)head.innerHTML=`<b>${fmt(n)}</b> free articles in ${esc(DBS[curDb].n)}${j.broad?' <span class="small muted">(searched across all subject fields because the field filter found nothing)</span>':""}`;
+  if(!CUR.length){out.innerHTML='<p class="msg">No papers match these filters. Try a lower quality tier or a wider year range.</p>';return}
+  out.innerHTML=CUR.map(paperHTML).join("")+`<div class="pager"><span class="small muted">Showing ${fmt((page-1)*per+1)} to ${fmt((page-1)*per+CUR.length)} of ${fmt(n)}</span><span style="display:flex;gap:6px"><button data-pg="${page-1}"${page<=1?" disabled":""}>Previous</button><button data-pg="${page+1}"${page>=max?" disabled":""}>Next</button></span></div>`;
+  out.dataset.page=page;
+ }catch(e){out.innerHTML=`<p class="msg err">${esc(e.message)}</p>`}}
+function wireResults(id,getBase){const root=$("#"+id+"Bar").parentElement;
+ root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.name==="go"){run(id,getBase(),1);return}
+  if(b.dataset.pg){run(id,getBase(),+b.dataset.pg).then(()=>$("#"+id+"Bar").scrollIntoView({block:"start"}));return}
+  const x=CUR[+b.dataset.i];if(!x)return;
+  if(b.dataset.a==="abs")openDlg(`<h3>${esc(x.title)}</h3><p class="muted small">${esc(x.authors.join(", "))}</p><p>${esc(x.abs||"OpenAlex has no abstract for this paper. Open the article page to read it.")}</p><div class="tools">${x.pdf?`<a class="btn pri" href="${esc(x.pdf)}" target="_blank" rel="noopener">Read PDF</a>`:""}<button data-close>Close</button></div>`);
+  if(b.dataset.a==="cite")openDlg(`<h3>Cite this paper</h3><label>APA 7<pre>${esc(apa(x))}</pre></label><button data-copy="apa">Copy APA</button><label>BibTeX<pre>${esc(bib(x))}</pre></label><button data-copy="bib">Copy BibTeX</button><div class="tools"><button data-close>Close</button></div>`),dlg.dataset.i=b.dataset.i;
+  if(b.dataset.a==="save"){if(LIB.items[x.id]){delete LIB.items[x.id];b.textContent="Save";b.setAttribute("aria-pressed","false");toast("Removed from library")}
+   else{LIB.items[x.id]={...x,coll:LIB.colls[0],note:"",tags:"",prog:getBase().label||"",savedAt:new Date().toLocaleDateString("en-CA")};b.textContent="Saved";b.setAttribute("aria-pressed","true");toast("Saved to "+LIB.colls[0])}saveLib()}});
+ root.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input")){e.preventDefault();run(id,getBase(),1)}})}
+dlg.addEventListener("click",e=>{const c=e.target.closest("[data-copy]");if(!c)return;const x=CUR[+dlg.dataset.i];if(x)copy(c.dataset.copy==="apa"?apa(x):bib(x))});
+
+/* ---------- browse ---------- */
+let curUni=(LS.get(K.last,{}).u)||"ITS",curProg=null,curDb=DBS[LS.get(K.last,{}).db]?LS.get(K.last,{}).db:"all";
+function progById(id){return PROGS.find(p=>p.id===id)}
+function saveLast(){LS.set(K.last,{u:curUni,p:curProg&&curProg.id,db:curDb})}
+const uniCty=u=>(UMETA[u]&&UMETA[u].cty)||"Other";
+function drawUnis(){const cty=uniCty(curUni);const ctys=[...new Set([...COUNTRIES,...PROGS.map(p=>uniCty(p.u))])];
+ $("#ctySel").innerHTML=ctys.map(c=>`<option${c===cty?" selected":""}>${esc(c)}</option>`).join("");
+ const us=[...new Set(PROGS.filter(p=>uniCty(p.u)===cty).map(p=>p.u))];
+ $("#uniSel").innerHTML=us.map((u,i)=>{const m=UMETA[u];return `<option value="${esc(u)}"${u===curUni?" selected":""}>${i+1}. ${esc(UNIS[u]||u)}${m&&m.rank?" (QS #"+esc(m.rank)+")":""}</option>`}).join("")}
+$("#ctySel").addEventListener("change",e=>{const p=PROGS.find(x=>uniCty(x.u)===e.target.value);if(p)pickProg(p.id)});
+function drawDbs(){$("#dbs").innerHTML='<span class="lab">Database</span>'+Object.entries(DBS).map(([k,d])=>`<button data-db="${k}" aria-pressed="${k===curDb}">${esc(d.n)}</button>`).join("");$("#dbNote").textContent=DBS[curDb].d}
+$("#dbs").addEventListener("click",e=>{const b=e.target.closest("[data-db]");if(!b)return;curDb=b.dataset.db;saveLast();drawDbs();
+ const v=location.hash.slice(1)||"browse";if(v==="browse"&&curProg)drawProg();else if(v==="search"&&$("#sBar")&&$("#sBar input[name=q]").value.trim())run("s",{q:"",fields:""},1);else if(v==="catalog")drawCov()});
+function drawTree(){const f=$("#progFilter").value.trim().toLowerCase();const list=PROGS.filter(p=>p.u===curUni&&(!f||p.name.toLowerCase().includes(f)||p.fac.toLowerCase().includes(f)));
+ const facs=[...new Set(list.map(p=>p.fac))];
+ $("#tree").innerHTML=facs.length?facs.map(fc=>`<details${f||(curProg&&curProg.fac===fc&&curProg.u===curUni)?" open":""}><summary>${esc(fc)}</summary>${list.filter(p=>p.fac===fc).map(p=>`<button data-p="${esc(p.id)}" aria-current="${curProg&&curProg.id===p.id}"><span>${esc(p.name)}</span><span class="lvl">${esc(p.level)}</span></button>`).join("")}</details>`).join(""):'<p class="muted small">No program matches.</p>'}
+function drawProg(){const p=curProg;if(!p){$("#browseMain").innerHTML='<p class="msg">Pick a program on the left.</p>';return}
+ const fl=(p.fields||"").split(",").filter(Boolean).map(f=>FIELDS[f.trim()]||f).join(", ");
+ $("#browseMain").innerHTML=`<div class="head"><span class="crumb">${esc(DBS[curDb].n)} · ${esc(UNIS[p.u]||p.u)}, ${esc(uniCty(p.u))}${UMETA[p.u]&&UMETA[p.u].rank?" (QS #"+esc(UMETA[p.u].rank)+")":""} · ${esc(p.fac)} · ${esc(p.level)}${UMETA[p.u]&&!UMETA[p.u].detailed?" · standard subject list":""}</span><h2>${esc(p.name)}</h2><span class="count" id="bCount">Loading count…</span><span class="small muted">Subject fields: ${esc(fl||"all")}. Profile: ${esc(p.q)}</span></div>`+resultsShell("b","browse");
+ wireResults("b",()=>({q:curProg.q,fields:curProg.fields,u:curProg.u,label:(UNIS[curProg.u]||curProg.u)+" · "+curProg.name}));run("b",{q:p.q,fields:p.fields,u:p.u},1)}
+function pickProg(id){curProg=progById(id)||PROGS.find(p=>p.u===curUni);if(curProg)curUni=curProg.u;saveLast();drawUnis();drawTree();drawProg()}
+$("#uniSel").addEventListener("change",e=>{curUni=e.target.value;pickProg(PROGS.find(p=>p.u===curUni).id)});
+$("#tree").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b){pickProg(b.dataset.p);if(innerWidth<860)$("#browseMain").scrollIntoView()}});
+$("#progFilter").addEventListener("input",drawTree);
+
+/* ---------- search everything ---------- */
+function drawSearch(){$("#searchMain").innerHTML=`<div class="head"><h2>Search every subject</h2><span class="count" id="sCount">Search the whole open-access index, filtered to tier-1 papers.</span></div>`+resultsShell("s","search");wireResults("s",()=>({q:"",fields:"",label:"Search"}))}
+
+/* ---------- library ---------- */
+let curColl="all";
+function updLibCount(){const n=Object.keys(LIB.items).length;$("#libCount").textContent=n?"("+n+")":""}
+function libItems(){const f=$("#libFilter").value.trim().toLowerCase();return Object.values(LIB.items).filter(x=>(curColl==="all"||x.coll===curColl)&&(!f||[x.title,x.authors.join(" "),x.note,x.tags,x.venue].join(" ").toLowerCase().includes(f))).sort((a,b)=>String(b.savedAt).localeCompare(String(a.savedAt)))}
+function drawLib(){const all=Object.values(LIB.items);
+ $("#colls").innerHTML=`<button data-c="all" aria-pressed="${curColl==="all"}"><span>All saved</span><span>${all.length}</span></button>`+LIB.colls.map(c=>`<button data-c="${esc(c)}" aria-pressed="${curColl===c}"><span>${esc(c)}</span><span>${all.filter(x=>x.coll===c).length}</span></button>`).join("")+(curColl!=="all"&&LIB.colls.length>1?`<button data-delc="${esc(curColl)}" class="small">Delete this list</button>`:"");
+ const it=libItems();
+ $("#libList").innerHTML=it.length?it.map(x=>`<div class="libitem" data-id="${esc(x.id)}"><div><h3 style="font-size:18px"><a href="${esc(x.pdf||x.page)}" target="_blank" rel="noopener">${esc(x.title)}</a></h3><p class="small muted" style="margin:2px 0">${esc(x.authors.slice(0,4).join(", "))}${x.authors.length>4?" et al.":""} · ${esc(x.venue)} · ${esc(x.year)} · saved ${esc(x.savedAt)}${x.prog?" from "+esc(x.prog):""}</p></div>
+ <div class="row"><label>Note<textarea rows="2" data-f="note">${esc(x.note)}</textarea></label><div style="display:grid;gap:6px"><label>List<select data-f="coll">${LIB.colls.map(c=>`<option${c===x.coll?" selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Tags<input data-f="tags" value="${esc(x.tags)}" placeholder="e.g. chapter 2"></label></div></div>
+ <div class="acts"><button data-l="apa">Copy APA</button><button data-l="del">Remove</button></div></div>`).join(""):'<p class="msg">Nothing saved here yet. Press Save on any paper to add it.</p>'}
+$("#colls").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.c){curColl=b.dataset.c;drawLib()}
+ if(b.dataset.delc){const c=b.dataset.delc;openDlg(`<h3>Delete the list "${esc(c)}"?</h3><p>Papers in it move to "${esc(LIB.colls.find(x=>x!==c))}". Nothing is deleted.</p><div class="tools"><button class="pri" id="okDel">Delete list</button><button data-close>Cancel</button></div>`);
+  $("#okDel").onclick=()=>{const to=LIB.colls.find(x=>x!==c);Object.values(LIB.items).forEach(x=>{if(x.coll===c)x.coll=to});LIB.colls=LIB.colls.filter(x=>x!==c);curColl="all";saveLib();dlg.close();drawLib()}}});
+$("#addColl").onclick=()=>{const v=$("#newColl").value.trim();if(!v||LIB.colls.includes(v))return;LIB.colls.push(v);$("#newColl").value="";saveLib();drawLib()};
+$("#libFilter").addEventListener("input",drawLib);
+$("#libList").addEventListener("change",e=>{const el=e.target.closest("[data-f]"),row=e.target.closest("[data-id]");if(!el||!row)return;LIB.items[row.dataset.id][el.dataset.f]=el.value;saveLib();if(el.dataset.f==="coll")drawLib()});
+$("#libList").addEventListener("click",e=>{const b=e.target.closest("[data-l]"),row=e.target.closest("[data-id]");if(!b||!row)return;const x=LIB.items[row.dataset.id];
+ if(b.dataset.l==="apa")copy(apa(x));if(b.dataset.l==="del"){delete LIB.items[x.id];saveLib();drawLib();toast("Removed")}});
+document.querySelectorAll("[data-exp]").forEach(b=>b.onclick=()=>{const it=libItems(),d=new Date().toLocaleDateString("en-CA"),t=b.dataset.exp;
+ if(t!=="json"&&!it.length){toast("Nothing to export");return}
+ if(t==="csv")download(`library-${d}.csv`,["Title,Authors,Journal,Year,Citations,DOI,PDF,List,Tags,Note",...it.map(x=>[x.title,x.authors.join("; "),x.venue,x.year,x.cites,x.doi,x.pdf||x.page,x.coll,x.tags,x.note].map(csvCell).join(","))].join("\n"),"text/csv");
+ if(t==="bib")download(`library-${d}.bib`,it.map(bib).join("\n\n"));
+ if(t==="ris")download(`library-${d}.ris`,it.map(ris).join("\n\n"));
+ if(t==="json")download(`library-backup-${d}.json`,JSON.stringify(LIB,null,1),"application/json")});
+$("#libImport").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j.items||!j.colls)throw 0;
+ j.colls.forEach(c=>{if(!LIB.colls.includes(c))LIB.colls.push(String(c))});Object.values(j.items).forEach(x=>{if(x&&x.id&&x.title)LIB.items[x.id]={...x,pdf:safe(x.pdf),page:safe(x.page),authors:Array.isArray(x.authors)?x.authors.map(String):[]}});saveLib();drawLib();toast("Backup restored")}catch(er){toast("That file is not a library backup")}e.target.value=""});
+
+/* ---------- catalog manager ---------- */
+function drawCat(){const sel=$("#catUni").value;$("#catUni").innerHTML=`<option value="*">All universities</option>`+COUNTRIES.map(c=>`<optgroup label="${esc(c)}">${[...new Set(PROGS.filter(p=>uniCty(p.u)===c).map(p=>p.u))].map(u=>`<option value="${esc(u)}">${esc(UNIS[u]||u)}</option>`).join("")}</optgroup>`).join("");$("#catUni").value=sel||curUni;
+ const u=$("#catUni").value==="*"?"":$("#catUni").value,f=$("#catFilter").value.trim().toLowerCase();
+ const all=PROGS.filter(p=>(!u||p.u===u)&&(!f||(p.name+" "+p.fac+" "+p.q+" "+(UNIS[p.u]||"")).toLowerCase().includes(f))),rows=all.slice(0,400);
+ $("#catTable tbody").innerHTML=rows.map(p=>`<tr><td>${esc(UNIS[p.u]||p.u)}</td><td>${esc(p.fac)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.level)}</td><td>${esc((p.fields||"").split(",").filter(Boolean).map(x=>FIELDS[x.trim()]||x).join(", ")||"All")}</td><td class="small">${esc(p.q)}</td><td class="n">${COV.counts&&COV.counts[p.id]!=null?fmt(COV.counts[p.id]):""}</td><td><span style="display:flex;gap:4px"><button data-e="${esc(p.id)}">Edit</button><button data-d="${esc(p.id)}">Delete</button></span></td></tr>`).join("")+(all.length>rows.length?`<tr><td colspan="8" class="muted">Showing 400 of ${fmt(all.length)} programs. Pick a university or type a filter to narrow the list.</td></tr>`:"")||'<tr><td colspan="8" class="muted">No programs match.</td></tr>';
+ drawCov()}
+function saveCat(){LS.set(K.cat,PROGS)}
+function editProg(p){const isNew=!p;p=p||{u:"ITS",fac:"",name:"",level:"S1",fields:"",q:""};
+ openDlg(`<h3>${isNew?"Add a program":"Edit "+esc(p.name)}</h3><form id="pForm" style="display:grid;gap:10px">
+ <div class="grid2"><label>University<select name="u">${opts(UNIS,p.u)}</select></label><label>Level<select name="level">${opts({S1:"S1 Bachelor",D4:"D4 Applied bachelor",D3:"D3 Diploma",S2:"S2 Master",S3:"S3 Doctorate"},p.level)}</select></label></div>
+ <label>Faculty or school<input name="fac" required value="${esc(p.fac)}" list="facList"><datalist id="facList">${[...new Set(PROGS.map(x=>x.fac))].map(f=>`<option value="${esc(f)}">`).join("")}</datalist></label>
+ <label>Program name<input name="name" required value="${esc(p.name)}"></label>
+ <label>Subject fields (OpenAlex field numbers, comma separated, blank for all)<input name="fields" value="${esc(p.fields)}" placeholder="e.g. 14,20"></label>
+ <p class="small muted" style="margin:0">${Object.entries(FIELDS).map(([k,v])=>k+" "+esc(v)).join(" · ")}</p>
+ <label>Search profile (use quotes for phrases and OR between terms)<textarea name="q" rows="3" required>${esc(p.q)}</textarea></label>
+ <div class="tools"><button class="pri" type="submit">${isNew?"Add program":"Save changes"}</button><button type="button" data-close>Cancel</button></div></form>`);
+ $("#pForm").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const rec={u:d.u,fac:d.fac.trim(),name:d.name.trim(),level:d.level,fields:d.fields.replace(/[^0-9,]/g,""),q:d.q.trim()};
+  if(isNew){rec.id=rec.u+"/"+slug(rec.fac)+"/"+slug(rec.name)+"-"+rec.level.toLowerCase();if(progById(rec.id)){toast("That program already exists");return}PROGS.push(rec)}else Object.assign(p,rec);
+  saveCat();dlg.close();drawCat();drawTree();toast(isNew?"Program added":"Changes saved")}}
+$("#catTable").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.e)editProg(progById(b.dataset.e));
+ if(b.dataset.d){const p=progById(b.dataset.d);openDlg(`<h3>Delete ${esc(p.name)} (${esc(p.u)})?</h3><p>This removes it from the catalog in this browser. Restore default catalog brings it back.</p><div class="tools"><button class="pri" id="okDelP">Delete program</button><button data-close>Cancel</button></div>`);
+  $("#okDelP").onclick=()=>{PROGS=PROGS.filter(x=>x.id!==p.id);saveCat();dlg.close();drawCat();drawTree();toast("Program deleted")}}});
+$("#catAdd").onclick=()=>editProg(null);
+$("#catUni").onchange=drawCat;$("#catFilter").addEventListener("input",drawCat);
+$("#catExport").onclick=()=>download("program-catalog.json",JSON.stringify(PROGS,null,1),"application/json");
+$("#catImport").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j)||!j.every(p=>p&&p.id&&p.name&&p.q))throw 0;
+ PROGS=j.map(p=>({id:String(p.id),u:String(p.u),fac:String(p.fac||""),name:String(p.name),level:String(p.level||"S1"),fields:String(p.fields||"").replace(/[^0-9,]/g,""),q:String(p.q)}));saveCat();drawCat();drawTree();toast("Catalog imported")}catch(er){toast("That file is not a program catalog")}e.target.value=""});
+$("#catReset").onclick=()=>{openDlg(`<h3>Restore the default catalog?</h3><p>Your added or edited programs will be replaced by the original list. Your saved papers are not touched.</p><div class="tools"><button class="pri" id="okReset">Restore</button><button data-close>Cancel</button></div>`);
+ $("#okReset").onclick=()=>{LS.del(K.cat);PROGS=expand(ALLU);dlg.close();drawCat();pickProg(PROGS[0].id);toast("Default catalog restored")}};
+function profKey(p){return p.q+"|"+p.fields}
+function drawCov(){const c=COV.counts||{};const nU=new Set(PROGS.map(p=>p.u)).size,nC=new Set(PROGS.map(p=>uniCty(p.u))).size;const seen=new Map();PROGS.forEach(p=>{if(c[p.id]!=null)seen.set(profKey(p),c[p.id])});
+ const vals=[...seen.values()],tot=vals.reduce((a,b)=>a+b,0);
+ $("#covKpis").innerHTML=`<div class="kpi"><span class="small muted">Universities</span><b>${fmt(nU)}</b><span class="small muted">in ${nC} countries</span></div><div class="kpi"><span class="small muted">Programs in catalog</span><b>${fmt(PROGS.length)}</b><span class="small muted">${fmt(new Set(PROGS.map(profKey)).size)} distinct subject profiles</span></div>`+
+ (vals.length?`<div class="kpi"><span class="small muted">Articles across subject profiles</span><b>${fmt(tot)}</b><span class="small muted">${esc((DBS[COV.db]||DBS.all).n)}, ${esc(TIERS[COV.tier]||"")}, ${esc(COV.range||"")}</span></div><p class="small muted" style="grid-column:1/-1;margin:0">Counted ${esc(COV.date||"")}. Programs with the same subject share one count, and an article that fits two subjects is counted in both.</p>`:'<p class="small muted" style="grid-column:1/-1;margin:0">Articles not counted yet.</p>')}
+$("#runCov").onclick=async()=>{const b=$("#runCov");b.disabled=true;const groups=new Map();PROGS.forEach(p=>{const k=profKey(p);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)});
+ const list=[...groups.values()],counts={};let i=0,fail=0,done=0;
+ async function worker(){while(i<list.length){const g=list[i++],p=g[0];try{const j=await query({q:p.q,db:curDb,fields:p.fields,tier:S.tier,from:S.from,to:S.to,types:S.types,lang:S.lang,per:1,page:1});g.forEach(x=>counts[x.id]=j.meta.count);done++}catch(e){fail++;if(e.status===429||e.status===402){i=list.length;$("#covStatus").textContent=e.message}}
+  $("#covStatus").textContent=`Counted ${done} of ${list.length} subject profiles${fail?", "+fail+" failed":""}`}}
+ await Promise.all([worker(),worker(),worker(),worker()]);
+ COV={counts,db:curDb,tier:S.tier,range:S.from+" to "+S.to,date:new Date().toLocaleDateString("en-CA")};LS.set(K.cov,COV);b.disabled=false;drawCat()};
+
+/* ---------- settings ---------- */
+function drawSet(){$("#sKey").value=S.key;$("#sEmail").value=S.email;$("#sTier").innerHTML=opts(TIERS,S.tier);$("#sPer").value=String(S.per);$("#sFrom").value=S.from;$("#sTo").value=S.to;$("#sLang").value=S.lang;$("#sTypes").value=S.types}
+$("#setForm").onsubmit=e=>{e.preventDefault();S={key:$("#sKey").value.trim(),email:$("#sEmail").value.trim(),tier:$("#sTier").value,per:+$("#sPer").value,from:+$("#sFrom").value||2015,to:+$("#sTo").value||thisYear,lang:$("#sLang").value,types:$("#sTypes").value};
+ if(S.from>S.to)[S.from,S.to]=[S.to,S.from];LS.set(K.set,S);cache.clear();$("#keyNote").classList.toggle("hide",!!S.key);$("#setStatus").textContent="Saved.";toast("Settings saved")};
+$("#testConn").onclick=async()=>{$("#setStatus").textContent="Checking…";S.key=$("#sKey").value.trim();cache.clear();
+ try{const j=await query({db:curDb,tier:S.tier,from:S.from,to:S.to,types:S.types,per:1,page:1,fields:""});$("#setStatus").textContent=`Connected. ${fmt(j.meta.count)} tier-1 open-access papers available across all subjects with these settings.`}catch(er){$("#setStatus").textContent=er.message}};
+
+/* ---------- routing ---------- */
+const VIEWS=["browse","search","library","catalog","settings"];let searchDrawn=false;
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"browse";
+ VIEWS.forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));document.querySelectorAll("nav a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+ if(v==="search"&&!searchDrawn){drawSearch();searchDrawn=true}if(v==="library")drawLib();if(v==="catalog")drawCat();if(v==="settings")drawSet()}
+addEventListener("hashchange",route);
+$("#keyNote").classList.toggle("hide",!!S.key);updLibCount();drawDbs();drawUnis();
+pickProg((LS.get(K.last,{}).p)||PROGS.find(p=>p.u===curUni).id);route();
+}
+</script>
+</body>
+</html>
