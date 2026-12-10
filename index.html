@@ -62,7 +62,7 @@ nav a[aria-current=page]{background:var(--accbg);color:var(--acc)}
     <a href="#settings" data-v="settings">Settings</a>
   </nav>
 </header>
-<p class="note hide" id="keyNote">Add your free OpenAlex API key in <a href="#settings">Settings</a>. Without a key the index only answers a small number of searches per day.</p>
+<p class="note hide" id="keyNote">Program pages use the Scholar Jabbi library and have no daily limit. For extra live searches you can add a free OpenAlex key in <a href="#settings">Settings</a>.</p>
 <div class="dbstrip" id="dbs" role="toolbar" aria-label="Database"></div>
 <p class="dbnote" id="dbNote"></p>
 
@@ -100,7 +100,7 @@ nav a[aria-current=page]{background:var(--accbg);color:var(--acc)}
 .head{display:grid;gap:6px;margin-bottom:14px}
 .head .crumb{font-size:13px;color:var(--mute)}
 .head h2{font-size:clamp(28px,3.6vw,42px)}
-.count{font-size:15px}.count b{font-size:22px;font-family:Spectral,serif;color:var(--acc)}
+.count{font-size:15px}.linkbtn{border:0;background:none;color:var(--acc);text-decoration:underline;padding:0 4px;min-height:0;font-size:14px;display:inline}.count b{font-size:22px;font-family:Spectral,serif;color:var(--acc)}
 .bar{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;align-items:end;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:16px}
 .bar .chk{grid-column:span 2;align-self:center}.bar .chk span{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}.bar .chk input{width:20px;min-height:20px;height:20px}
 .bar .q{grid-column:span 2}.bar .yr{display:flex;gap:4px}.bar .yr input{padding:8px 6px}
@@ -510,12 +510,12 @@ const OAS={"":"Any open access","gold|diamond":"Gold and diamond","green":"Green
 const SORTS={"relevance_score:desc":"Most relevant","cited_by_count:desc":"Most cited","publication_date:desc":"Newest"};
 
 /* ---------- storage ---------- */
-const K={inst:"opl.inst.v1",cat:"opl.catalog.v3",lib:"opl.library.v1",set:"opl.settings.v1",cov:"opl.coverage.v1",last:"opl.last.v1"};
+const K={inst:"opl.inst.v1",cat:"opl.catalog.v4",lib:"opl.library.v1",set:"opl.settings.v1",cov:"opl.coverage.v1",last:"opl.last.v1"};
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("Could not save in this browser");return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const thisYear=new Date().getFullYear();
 let S=Object.assign({key:"",email:"",tier:"top10",from:2015,to:thisYear,per:25,lang:"",types:"article|review"},LS.get(K.set,{}));
 function slug(s){return s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"")}
-function expand(raw){const out=[];raw.forEach(u=>u.f.forEach(([fac,ps])=>ps.forEach(p=>{const [name,key,lvl]=p.split("|");if(lvl==="D3"||lvl==="D4")return;const pr=P[key]||["","\""+name+"\""];out.push({id:u.u+"/"+slug(fac)+"/"+slug(name)+"-pg",u:u.u,fac,name,level:"S2 / S3",fields:pr[0],q:pr[1]})})));return out}
+function expand(raw){const out=[];raw.forEach(u=>u.f.forEach(([fac,ps])=>ps.forEach(p=>{const [name,key,lvl]=p.split("|");if(lvl==="D3"||lvl==="D4")return;const pr=P[key]||["","\""+name+"\""];out.push({id:u.u+"/"+slug(fac)+"/"+slug(name)+"-pg",u:u.u,fac,name,level:"S2 / S3",fields:pr[0],q:pr[1],pk:P[key]?key:""})})));return out}
 let PROGS=LS.get(K.cat,null)||expand(ALLU);
 let LIB=LS.get(K.lib,null)||{colls:["Reading list"],items:{}};
 let COV=LS.get(K.cov,{});
@@ -554,7 +554,7 @@ function apiUrl(o){const p=new URLSearchParams();if(o.q)p.set("search",o.q);p.se
  p.set("per_page",o.per||25);p.set("page",o.page||1);if(S.key)p.set("api_key",S.key);if(S.email)p.set("mailto",S.email);return API+"?"+p}
 const cache=new Map();
 async function getJ(u){if(cache.has(u))return cache.get(u);let r;try{r=await fetch(u)}catch(e){const er=new Error("Could not reach OpenAlex. Check your internet connection.");er.status=0;throw er}
- if(!r.ok){const er=new Error(r.status===429||r.status===402?"Today's search allowance is used up. Add or check your free API key in Settings, or try again after midnight UTC.":r.status===401||r.status===403?"OpenAlex refused the API key. Check it in Settings.":"OpenAlex answered with an error ("+r.status+").");er.status=r.status;throw er}
+ if(!r.ok){const er=new Error(r.status===429||r.status===402?"The live search allowance for your connection is used up for today. It resets at midnight UTC (7:00 in Bangkok). Program pages still work without limits from the Scholar Jabbi library. For more live searches, add a free OpenAlex key in Settings.":r.status===401||r.status===403?"OpenAlex refused the API key. Check it in Settings.":"OpenAlex answered with an error ("+r.status+").");er.status=r.status;throw er}
  const j=await r.json();cache.set(u,j);return j}
 async function query(o){try{const j=await getJ(apiUrl(o));if(o.fields&&j.meta&&j.meta.count===0){const k=await getJ(apiUrl({...o,fields:""}));return {...k,broad:true}}return j}
  catch(e){if(o.fields&&e.status===400){const k=await getJ(apiUrl({...o,fields:""}));return {...k,broad:true}}throw e}}
@@ -592,20 +592,34 @@ function resultsShell(id,ctx){return `<div class="bar" id="${id}Bar">
 function readBar(id){const b=$("#"+id+"Bar"),g=n=>b.querySelector(`[name=${n}]`).value.trim(),m=b.querySelector("[name=mine]");return {uq:g("q"),tier:g("tier"),from:+g("from")||S.from,to:+g("to")||S.to,oa:g("oa"),lang:g("lang"),sort:g("sort"),mine:!!(m&&m.checked)}}
 async function instId(u){const c=LS.get(K.inst,{});if(c[u])return c[u];const p=new URLSearchParams({search:UNIS[u]||u,per_page:"1"});if(S.key)p.set("api_key",S.key);
  const j=await getJ("https://api.openalex.org/institutions?"+p);const r=j.results&&j.results[0];if(!r)return "";const id=String(r.id).replace("https://openalex.org/","");c[u]=id;LS.set(K.inst,c);return id}
+const LIVE={b:false,s:true};const LIBC=new Map();
+async function loadLib(pk){if(LIBC.has(pk))return LIBC.get(pk);let j=null;try{const r=await fetch("library/"+encodeURIComponent(pk)+".json");if(r.ok)j=await r.json()}catch(e){}LIBC.set(pk,j);return j}
+const PUBK={sd:"e",sn:"s",ieee:"i",tf:"t"};
+function libPaper(r){const doi=r.d?"https://doi.org/"+r.d:"";return {id:String(r.i),doi,title:String(r.t),year:r.y,cites:r.c,authors:(r.a||[]).map(String),venue:String(r.v||""),oa:String(r.o||""),pdf:safe(r.p),page:safe(r.u)||doi,license:String(r.l||""),top1:!!(r.f&1),top10:!!(r.f&2),type:"",abs:""}}
+function runLib(id,lib,f,page){const out=$("#"+id+"Out"),kw=f.uq.toLowerCase().split(/\s+/).filter(Boolean),oas=f.oa?f.oa.split("|"):null,pc=PUBK[curDb];
+ let rs=lib.r.filter(r=>r.y>=f.from&&r.y<=f.to&&(f.tier!=="top1"||r.f&1)&&(f.tier!=="doaj"||r.f&4)&&(!oas||oas.includes(r.o))&&(!f.lang||r.g===f.lang)&&(curDb!=="pm"||r.f&16)&&(curDb!=="wos"||r.f&8)&&(!pc||r.h===pc)&&(!kw.length||kw.every(k=>(r.t+" "+r.v+" "+(r.a||[]).join(" ")).toLowerCase().includes(k))));
+ if(f.sort==="publication_date:desc")rs=rs.slice().sort((a,b)=>b.y-a.y||b.c-a.c);
+ const per=+S.per,n=rs.length,max=Math.max(1,Math.ceil(n/per));page=Math.max(1,Math.min(page,max));CUR=rs.slice((page-1)*per,page*per).map(libPaper);
+ const head=$("#"+id+"Count"),when=String(lib.built||"").slice(0,10);
+ if(head)head.innerHTML=`<b>${fmt(n)}</b> free articles in ${esc(DBS[curDb].n)} from the Scholar Jabbi library <span class="small muted">(unlimited, updated ${esc(when)})</span> <button class="linkbtn" data-live="1">Search the full live index</button>`;
+ if(!n){out.innerHTML='<p class="msg">No articles in the library match these filters. Try fewer keywords or a wider year range, or search the full live index.</p>';return}
+ out.innerHTML=CUR.map(paperHTML).join("")+`<div class="pager"><span class="small muted">Showing ${fmt((page-1)*per+1)} to ${fmt((page-1)*per+CUR.length)} of ${fmt(n)}</span><span style="display:flex;gap:6px"><button data-pg="${page-1}"${page<=1?" disabled":""}>Previous</button><button data-pg="${page+1}"${page>=max?" disabled":""}>Next</button></span></div>`}
 async function run(id,base,page){const out=$("#"+id+"Out"),f=readBar(id);
  let q=base.q||"";if(f.uq)q=q?`(${q}) AND (${f.uq})`:f.uq;
  if(!q&&!base.fields){out.innerHTML='<p class="msg">Type a topic to search across every subject.</p>';return}
+ if(base.pk&&!f.mine&&!LIVE[id]){out.innerHTML='<div class="skel"></div><div class="skel"></div>';const lib=await loadLib(base.pk);if(lib&&lib.r&&lib.r.length){runLib(id,lib,f,page);return}}
  const o={q,db:curDb,fields:base.fields||"",tier:f.tier,from:f.from,to:f.to,oa:f.oa,lang:f.lang,types:S.types,sort:f.sort,per:S.per,page};
  out.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
  try{if(f.mine&&base.u){o.inst=await instId(base.u);if(!o.inst)toast("Could not find this university in the index, showing all authors")}
   const j=await query(o);CUR=(j.results||[]).map(norm);const n=j.meta?j.meta.count:0,per=+S.per,max=Math.min(Math.ceil(n/per),Math.floor(10000/per));
-  const head=$("#"+id+"Count");if(head)head.innerHTML=`<b>${fmt(n)}</b> free articles in ${esc(DBS[curDb].n)}${j.broad?' <span class="small muted">(searched across all subject fields because the field filter found nothing)</span>':""}`;
+  const head=$("#"+id+"Count");if(head)head.innerHTML=`<b>${fmt(n)}</b> free articles in ${esc(DBS[curDb].n)}${j.broad?' <span class="small muted">(searched across all subject fields because the field filter found nothing)</span>':""}${base.pk&&!f.mine?' <button class="linkbtn" data-live="0">Back to the unlimited library</button>':""}`;
   if(!CUR.length){out.innerHTML='<p class="msg">No papers match these filters. Try a lower quality tier or a wider year range.</p>';return}
   out.innerHTML=CUR.map(paperHTML).join("")+`<div class="pager"><span class="small muted">Showing ${fmt((page-1)*per+1)} to ${fmt((page-1)*per+CUR.length)} of ${fmt(n)}</span><span style="display:flex;gap:6px"><button data-pg="${page-1}"${page<=1?" disabled":""}>Previous</button><button data-pg="${page+1}"${page>=max?" disabled":""}>Next</button></span></div>`;
   out.dataset.page=page;
  }catch(e){out.innerHTML=`<p class="msg err">${esc(e.message)}</p>`}}
-function wireResults(id,getBase){const root=$("#"+id+"Bar").parentElement;
+const GB={};function wireResults(id,gb){GB[id]=gb;const root=$("#"+id+"Bar").parentElement;if(root.dataset.wired)return;root.dataset.wired="1";const getBase=()=>GB[id]();
  root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.live){LIVE[id]=b.dataset.live==="1";run(id,getBase(),1);return}
   if(b.name==="go"){run(id,getBase(),1);return}
   if(b.dataset.pg){run(id,getBase(),+b.dataset.pg).then(()=>$("#"+id+"Bar").scrollIntoView({block:"start"}));return}
   const x=CUR[+b.dataset.i];if(!x)return;
@@ -635,7 +649,7 @@ function drawTree(){const f=$("#progFilter").value.trim().toLowerCase();const li
 function drawProg(){const p=curProg;if(!p){$("#browseMain").innerHTML='<p class="msg">Pick a program on the left.</p>';return}
  const fl=(p.fields||"").split(",").filter(Boolean).map(f=>FIELDS[f.trim()]||f).join(", ");
  $("#browseMain").innerHTML=`<div class="head"><span class="crumb">${esc(DBS[curDb].n)} · ${esc(UNIS[p.u]||p.u)}, ${esc(uniCty(p.u))}${UMETA[p.u]&&UMETA[p.u].rank?" (QS #"+esc(UMETA[p.u].rank)+")":""} · ${esc(p.fac)} · ${esc(p.level)}${UMETA[p.u]&&!UMETA[p.u].detailed?" · standard subject list":""}</span><h2>${esc(p.name)}</h2><span class="count" id="bCount">Loading count…</span><span class="small muted">Subject fields: ${esc(fl||"all")}. Profile: ${esc(p.q)}</span></div>`+resultsShell("b","browse");
- wireResults("b",()=>({q:curProg.q,fields:curProg.fields,u:curProg.u,label:(UNIS[curProg.u]||curProg.u)+" · "+curProg.name}));run("b",{q:p.q,fields:p.fields,u:p.u},1)}
+ LIVE.b=false;wireResults("b",()=>({q:curProg.q,fields:curProg.fields,pk:curProg.pk,u:curProg.u,label:(UNIS[curProg.u]||curProg.u)+" · "+curProg.name}));run("b",{q:p.q,fields:p.fields,pk:p.pk,u:p.u},1)}
 function pickProg(id){curProg=progById(id)||PROGS.find(p=>p.u===curUni);if(curProg)curUni=curProg.u;saveLast();drawUnis();drawTree();drawProg()}
 $("#uniSel").addEventListener("change",e=>{curUni=e.target.value;pickProg(PROGS.find(p=>p.u===curUni).id)});
 $("#tree").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b){pickProg(b.dataset.p);if(innerWidth<860)$("#browseMain").scrollIntoView()}});
@@ -688,7 +702,7 @@ function editProg(p){const isNew=!p;p=p||{u:"ITS",fac:"",name:"",level:"S2 / S3"
  <label>Search profile (use quotes for phrases and OR between terms)<textarea name="q" rows="3" required>${esc(p.q)}</textarea></label>
  <div class="tools"><button class="pri" type="submit">${isNew?"Add program":"Save changes"}</button><button type="button" data-close>Cancel</button></div></form>`);
  $("#pForm").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const rec={u:d.u,fac:d.fac.trim(),name:d.name.trim(),level:d.level,fields:d.fields.replace(/[^0-9,]/g,""),q:d.q.trim()};
-  if(isNew){rec.id=rec.u+"/"+slug(rec.fac)+"/"+slug(rec.name)+"-"+slug(rec.level);if(progById(rec.id)){toast("That program already exists");return}PROGS.push(rec)}else Object.assign(p,rec);
+  if(isNew){rec.id=rec.u+"/"+slug(rec.fac)+"/"+slug(rec.name)+"-"+slug(rec.level);if(progById(rec.id)){toast("That program already exists");return}PROGS.push(rec)}else{if(p.q!==rec.q||p.fields!==rec.fields)rec.pk="";Object.assign(p,rec)}
   saveCat();dlg.close();drawCat();drawTree();toast(isNew?"Program added":"Changes saved")}}
 $("#catTable").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  if(b.dataset.e)editProg(progById(b.dataset.e));
@@ -698,7 +712,7 @@ $("#catAdd").onclick=()=>editProg(null);
 $("#catUni").onchange=drawCat;$("#catFilter").addEventListener("input",drawCat);
 $("#catExport").onclick=()=>download("program-catalog.json",JSON.stringify(PROGS,null,1),"application/json");
 $("#catImport").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j)||!j.every(p=>p&&p.id&&p.name&&p.q))throw 0;
- PROGS=j.map(p=>({id:String(p.id),u:String(p.u),fac:String(p.fac||""),name:String(p.name),level:String(p.level||"S2 / S3"),fields:String(p.fields||"").replace(/[^0-9,]/g,""),q:String(p.q)}));saveCat();drawCat();drawTree();toast("Catalog imported")}catch(er){toast("That file is not a program catalog")}e.target.value=""});
+ PROGS=j.map(p=>({id:String(p.id),u:String(p.u),fac:String(p.fac||""),name:String(p.name),level:String(p.level||"S2 / S3"),fields:String(p.fields||"").replace(/[^0-9,]/g,""),q:String(p.q),pk:String(p.pk||"")}));saveCat();drawCat();drawTree();toast("Catalog imported")}catch(er){toast("That file is not a program catalog")}e.target.value=""});
 $("#catReset").onclick=()=>{openDlg(`<h3>Restore the default catalog?</h3><p>Your added or edited programs will be replaced by the original list. Your saved papers are not touched.</p><div class="tools"><button class="pri" id="okReset">Restore</button><button data-close>Cancel</button></div>`);
  $("#okReset").onclick=()=>{LS.del(K.cat);PROGS=expand(ALLU);dlg.close();drawCat();pickProg(PROGS[0].id);toast("Default catalog restored")}};
 function profKey(p){return p.q+"|"+p.fields}
@@ -706,7 +720,7 @@ function drawCov(){const c=COV.counts||{};const nU=new Set(PROGS.map(p=>p.u)).si
  const vals=[...seen.values()],tot=vals.reduce((a,b)=>a+b,0);
  $("#covKpis").innerHTML=`<div class="kpi"><span class="small muted">Universities</span><b>${fmt(nU)}</b><span class="small muted">in ${nC} countries</span></div><div class="kpi"><span class="small muted">Programs in catalog</span><b>${fmt(PROGS.length)}</b><span class="small muted">${fmt(new Set(PROGS.map(profKey)).size)} distinct subject profiles</span></div>`+
  (vals.length?`<div class="kpi"><span class="small muted">Articles across subject profiles</span><b>${fmt(tot)}</b><span class="small muted">${esc((DBS[COV.db]||DBS.all).n)}, ${esc(TIERS[COV.tier]||"")}, ${esc(COV.range||"")}</span></div><p class="small muted" style="grid-column:1/-1;margin:0">Counted ${esc(COV.date||"")}. Programs with the same subject share one count, and an article that fits two subjects is counted in both.</p>`:'<p class="small muted" style="grid-column:1/-1;margin:0">Articles not counted yet.</p>')}
-$("#runCov").onclick=async()=>{const b=$("#runCov");b.disabled=true;const groups=new Map();PROGS.forEach(p=>{const k=profKey(p);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)});
+$("#runCov").onclick=async()=>{const b=$("#runCov");b.disabled=true;try{const r=await fetch("library/index.json");if(r.ok){const ix=await r.json(),counts={};PROGS.forEach(p=>{const x=p.pk&&ix.profiles&&ix.profiles[p.pk];if(x)counts[p.id]=x.total});if(Object.keys(counts).length){COV={counts,db:"all",tier:"top10",range:"all years",date:String(ix.built).slice(0,10)};LS.set(K.cov,COV);$("#covStatus").textContent="Counted from the Scholar Jabbi library, without using any live searches.";b.disabled=false;drawCat();return}}}catch(e){}const groups=new Map();PROGS.forEach(p=>{const k=profKey(p);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)});
  const list=[...groups.values()],counts={};let i=0,fail=0,done=0;
  async function worker(){while(i<list.length){const g=list[i++],p=g[0];try{const j=await query({q:p.q,db:curDb,fields:p.fields,tier:S.tier,from:S.from,to:S.to,types:S.types,lang:S.lang,per:1,page:1});g.forEach(x=>counts[x.id]=j.meta.count);done++}catch(e){fail++;if(e.status===429||e.status===402){i=list.length;$("#covStatus").textContent=e.message}}
   $("#covStatus").textContent=`Counted ${done} of ${list.length} subject profiles${fail?", "+fail+" failed":""}`}}
